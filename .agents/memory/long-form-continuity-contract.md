@@ -33,6 +33,12 @@ Use the delivered image's embedded workflow to establish which generation produc
 
 **How to apply:** Match the user's image to the saved output, inspect its embedded prompt graph, and compare that graph with the actual app job before attributing a visual difference to code or settings.
 
+If the workspace database lacks the user's current production, inspect history on the registered workers before substituting diagnostic projects.
+
+**Why:** The workspace database contained only older verification projects, while a registered worker held recent real production workflows and the actual uploaded reference files from the separate deployment.
+
+**How to apply:** Read worker history and image metadata without altering jobs. Confirm input images and the submitted graph before choosing a fix; do not infer that a missing workspace record means the live render cannot be investigated.
+
 The separate-crop compositor is not an identity- or composition-verified solution. Group corrections must re-use approved identities, not a blended prior image as their only reference.
 
 **Why:** Shared sampling transferred features between subjects. The creator subsequently rejected the separate-sampler sample: it replaced the approved spotted, upright character with a shark. The diagnostic had incorrectly supplied a shark description, contradicting the portrait. Removing that prose restored a closer character in a later sample, but it still floated above the water. A full-frame sequential-edit alternative also changed anatomy. Neither approach has passed visual acceptance.
