@@ -322,3 +322,17 @@ mtime_ms = 1793639805771
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:825e3e6d-f4a6-475e-97d9-900f99849b4b/1d94661c-4f92-44c0-9581-1f679d92d576/1a09a126-9f34-45d2-857a-96861786e2cb"
 storage_version_token = "1793639866580075"
 content_type = "text/csv"
+
+[[outputs]]
+id = "ee6W9IzAq9B4nXKxbgZGZ"
+uri = "file://generated-artifacts/qwen-opening-comparison.png"
+type = "image"
+title = "Failed identity comparison — not approved"
+description = "Actual production references rendered with Qwen Image Edit 2511. Anatomy and accessories still changed; this renderer has not been enabled in the app."
+logical_id = "8febba80-4c44-47fe-9634-5de76777b704"
+content_hash = "sha256:bbac319a897340b58443a2acfac59000cb810c84994136d5d257878c53ad2686"
+size = 1533617
+mtime_ms = 1793644776660
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:825e3e6d-f4a6-475e-97d9-900f99849b4b/8febba80-4c44-47fe-9634-5de76777b704/1c8bded6-da20-4b0b-8a0a-847ab32b921c"
+storage_version_token = "1793644822091428"
+content_type = "image/png"

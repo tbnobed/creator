@@ -45,6 +45,12 @@ The separate-crop compositor is not an identity- or composition-verified solutio
 
 **How to apply:** Make the locked image authoritative over character-creation prose. Preserve approval gates and explicit reference-capacity failures. Compare every generated character against its actual portrait, including anatomy and accessories, and inspect scale and ground contact before claiming a visual fix.
 
+Changing the reference-edit model alone is not a verified identity fix.
+
+**Why:** Comparisons using actual production portraits still altered anatomy after increasing FLUX sampling resolution, reversing reference order, and replacing FLUX with Qwen Image Edit 2511. The latter also lost an approved accessory and changed an upright subject into a four-legged pose.
+
+**How to apply:** Do not promote any of those alternatives on the basis of successful execution or model-card claims. Preserving original portrait pixels is a different product tradeoff: it preserves the approved pose rather than generating the scene's requested action, and requires explicit user agreement.
+
 Do not paste a whole generated character crop into approved scenery, even with a feathered rectangular edge. Segment only the generated subject and its visible reflection/contact details; retain the original scenery outside that mask, and fail explicitly if a required mask is empty, implausibly broad or unsupported by the selected worker.
 
 Masking preserves scenery; it does not establish that a generated subject belongs in the scene or matches its approved identity.
