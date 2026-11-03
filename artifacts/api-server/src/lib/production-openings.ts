@@ -4,7 +4,6 @@ import { requireProductionScenery } from "./production-scenery";
 import type { ProductionState,ProductionScene } from "./production-types";
 import { resolveOpeningCast } from "./production-cast";
 import type { NativeComposition } from "./image-native-composition";
-import { openingSubjectAction } from "./production-opening-prompts";
 export function openingInputs(state:ProductionState,scene:ProductionScene) {
   const cast=resolveOpeningCast(state,scene);
   const {reference}=requireProductionScenery(state,scene);
@@ -17,17 +16,21 @@ export function openingInputs(state:ProductionState,scene:ProductionScene) {
     : "Use the location reference and the subjects described in the scene.";
   const prompt=`One ${style} at the location shown in image 1. Keep image 1's environment, layout, scenery and lighting as the entire background. Preserve the visible surroundings as shown in that reference. ${castInstruction} ${prop ? `Exactly ONE recurring prop from image ${ids.length}: ${prop.description}.` : ""} No duplicates, no miniatures, no collage. Scene: ${action}. ${cast.map(c=>productionAppearance(state,c,scene.sceneNumber).description).join(" ")}`;
   const backgroundPrompt = `One ${style}. Preserve the location, geography, layout and lighting of image 1 as the complete setting. Scenery only in the background region. ${prop ? `One recurring prop from image 2: ${prop.description}.` : ""}`;
-  const slot = state.settings.width / Math.max(1, cast.length);
-  const composition: NativeComposition | undefined = cast.length > 1 ? {
-    version: 3, backgroundPrompt,
-    backgroundReferenceIndexes: [0, ...(prop ? [ids.length - 1] : [])],
-    subjects: cast.map((character, index) => ({
+  const placementSubjects = [...cast.map((character, index) => ({
+    name: character.name, referenceIndex: index + 1,
+  })), ...(prop ? [{name: "Recurring prop", referenceIndex: ids.length - 1, kind: "prop" as const}] : [])];
+  const slot = state.settings.width / Math.max(1, placementSubjects.length);
+  const composition: NativeComposition | undefined = placementSubjects.length ? {
+    version: 4, backgroundPrompt,
+    backgroundReferenceIndexes: [0],
+    subjects: placementSubjects.map((character, index) => ({
+      ...character,
       name: character.name, referenceIndex: index + 1,
       x: Math.floor((index * slot + slot * .06) / 16) * 16,
       y: Math.floor(state.settings.height * .06 / 16) * 16,
       width: Math.floor(slot * .88 / 16) * 16,
       height: Math.floor(state.settings.height * .9 / 16) * 16,
-      prompt: `One ${style} at the exact location in image 1. Image 1 is a cropped part of the setting. Preserve its background, viewpoint, scale and lighting. Exactly one subject: ${character.name}, from image 2. Image 2 is the approved character, not an inspiration: reproduce its exact visible head, face, ears, limbs, body shape, markings, proportions, accessories and clothing. The approved image defines the character's anatomy. ${productionAppearance(state,character,scene.sceneNumber).description} Keep its complete body recognizable with the same limb structure as image 2. Place it naturally on the existing surface in image 1, with contact appropriate to that surface. Use the setting's lighting and scenery rather than the portrait backdrop. Action: ${openingSubjectAction(action,character.name,cast.map(c=>c.name))}`,
+      prompt: `Place ${character.name} using its approved reference pixels and existing pose.`,
     })),
   } : undefined;
   const sourceKey=createHash("sha256").update(JSON.stringify({ids,prompt,composition,location:scene.location,timeOfDay:scene.timeOfDay,identities:cast.map(c=>c.selectedAssetId),width:state.settings.width,height:state.settings.height})).digest("hex");
@@ -39,6 +42,9 @@ export function openingCorrectionPrompt(correction: string): string {
 /** Shared by actual dispatch and tests. Corrections retain the reviewed direction and approved references. */
 export function openingGenerationInputs(state: ProductionState, scene: ProductionScene, correction?: string) {
   const inputs = openingInputs(state, scene);
+  if (inputs.composition?.version === 4 && correction?.trim()) {
+    throw new Error("Pose-preserving placement cannot apply free-text image corrections. Update the approved references or upload an edited composed opening instead.");
+  }
   if (correction?.trim()) {
     inputs.prompt += ` Requested correction: ${correction}`;
     if (inputs.composition) {

@@ -2,13 +2,11 @@ import { useState } from "react";
 import { Eye, CheckCircle2, RefreshCw, Upload } from "lucide-react";
 import { useUploadAsset } from "@/hooks/image-studio";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { ProductionState } from "@/lib/production-types";
 import type { RunAction } from "./workflow";
 export function SceneOpenings({state,run,busy}:{state:ProductionState;run:RunAction;busy:boolean}) {
   const upload=useUploadAsset();
   const [error,setError]=useState("");
-  const [corrections,setCorrections]=useState<Record<number,string>>({});
   const [count,setCount]=useState(1);
   const [review,setReview]=useState<{sceneNumber:number;expectedDirection:string;direction:string;correction?:string}|null>(null);
   const startReview=(scene:ProductionState["story"]["scenes"][number],correction?:string)=>{
@@ -17,12 +15,12 @@ export function SceneOpenings({state,run,busy}:{state:ProductionState;run:RunAct
   };
   return <details open={state.story.scenes.some(s=>!s.opening?.assetId)} className="mb-4 rounded-xl border border-border p-3">
     <summary className="cursor-pointer text-sm font-semibold">Scene opening images</summary>
-    <p className="my-2 text-xs text-muted-foreground">Before animation, review one complete image per scene with its cast, outfits, props and location together. Generation uses local native reference editing. Inspect the full image before approving; changed inputs require a fresh composition and approval.</p>
+    <p className="my-2 text-xs text-muted-foreground">Before animation, review one complete image per scene. Openings use cutouts of your approved cast, outfits and props, keeping their existing poses without redrawing their bodies. Scene actions do not change these poses. Inspect placement and cutout edges before approving; changed inputs require a fresh composition and approval.</p>
     <label className="mb-3 flex items-center gap-2 text-xs">Versions per generation
       <select aria-label="Versions per generation" className="rounded border border-border bg-background p-1" value={count} onChange={e=>setCount(Number(e.target.value))}>
         {[1,2,3,4].map(n=><option key={n} value={n}>{n}</option>)}
       </select>
-      <span className="text-muted-foreground">Queue other scenes while these generate. Workers run within safe capacity.</span>
+      <span className="text-muted-foreground">Queue other scenes while these generate. Cutout placement is deterministic: repeated versions use the same poses and layout.</span>
     </label>
     {state.story.scenes.map(scene=>{
       const ref=scene.opening, approved=!!ref?.assetId && ref.approvedAssetId===ref.assetId;
@@ -50,10 +48,10 @@ export function SceneOpenings({state,run,busy}:{state:ProductionState;run:RunAct
             {item.error&&<p className="mt-1 text-destructive">{item.error}</p>}
           </div>)}</div>
         </details>}
-        {ref?.assetId && ref.status!=="STALE" && <details className="w-full text-xs"><summary className="cursor-pointer text-muted-foreground">Correct opening</summary><div className="mt-2 flex gap-2"><Input aria-label={`Opening correction ${scene.sceneNumber}`} placeholder="Describe only what should change…" value={corrections[scene.sceneNumber]??""} onChange={e=>setCorrections({...corrections,[scene.sceneNumber]:e.target.value})}/><Button size="sm" variant="outline" disabled={busy||!corrections[scene.sceneNumber]?.trim()} onClick={()=>startReview(scene,corrections[scene.sceneNumber])}>Review correction</Button></div></details>}
+        {ref?.assetId && <p className="w-full text-xs text-muted-foreground">To change a cutout, update its approved reference and regenerate. For custom framing or image edits, upload a composed opening using the upload button above. Free-text image corrections are not applied in pose-preserving mode.</p>}
         {review?.sceneNumber===scene.sceneNumber&&<div className="w-full space-y-2 rounded border border-border p-3">
           <label htmlFor={`direction-${scene.sceneNumber}`} className="text-sm font-medium">Opening direction</label>
-          <p className="text-xs text-muted-foreground">Check this direction against your approved character images. Remove invented physical traits or conflicting actions here. Your reviewed text replaces the saved first-shot direction; it is not appended to the old instructions. No automatic identity check is available.</p>
+          <p className="text-xs text-muted-foreground">This saves the first-shot direction and determines which production subjects are included. Placement preserves their approved images and existing poses; this text does not re-pose, relight or redraw them. Review the resulting cutouts and placement before approving.</p>
           <div className="flex flex-wrap gap-2" aria-label="Locked production character references">
             {state.characters.filter(c=>c.locked).map(c=>{
               const outfit=state.wardrobes.filter(w=>w.characterId===c.id&&w.fromScene<=scene.sceneNumber&&w.toScene>=scene.sceneNumber).at(-1);

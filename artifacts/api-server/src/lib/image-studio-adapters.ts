@@ -9,6 +9,7 @@ import {
 } from "./comfy/client";
 import { createFlux2KleinWorkflow } from "./seed-data/flux2-klein";
 import { applyNativeComposition, compositionNodeClasses, hasCompositionSchemas, validateNativeComposition, validateCompositionMask, type NativeComposition } from "./image-native-composition";
+import { hasPortraitPlacementSchemas, portraitPlacementNodes } from "./image-portrait-placement";
 import {
   getImageModel,
   type ImageModel,
@@ -458,8 +459,10 @@ async function fetchObjectInfo(
   return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
 }
 
-export async function checkLocalCompositionSupport(server: ComfyServer): Promise<boolean> {
-  return hasCompositionSchemas(await fetchObjectInfo(server, compositionNodeClasses));
+export async function checkLocalCompositionSupport(server: ComfyServer, version = 4): Promise<boolean> {
+  return version === 4
+    ? hasPortraitPlacementSchemas(await fetchObjectInfo(server, portraitPlacementNodes))
+    : hasCompositionSchemas(await fetchObjectInfo(server, compositionNodeClasses));
 }
 
 function containsExactString(value: unknown, expected: string): boolean {
@@ -793,7 +796,8 @@ function createFlux2KleinNativeReferenceWorkflow(
   }
   workflow["13"].inputs.positive=[positive,0];
   workflow["13"].inputs.negative=[negative,0];
-  if (input.nativeComposition) applyNativeComposition(workflow, input.nativeComposition, encodings, input.width, input.height);
+  if (input.nativeComposition) applyNativeComposition(workflow, input.nativeComposition, encodings, input.width, input.height,
+    input.referenceImages.map(rasterDimensions));
   return workflow;
 }
 
@@ -1464,8 +1468,8 @@ export async function submitImageTask(input: ImageTaskInput): Promise<{
         throw new ImageTaskError("Regional composition requires native FLUX.2 Klein reference editing.", false);
       }
       validateNativeComposition(input.nativeComposition, input.width, input.height, input.referenceImages.length);
-      if (!await checkLocalCompositionSupport(input.server)) {
-        throw new ImageTaskError("This worker lacks the required character segmentation nodes or SAM 3.1 model. No rectangular or unmasked composition was submitted.", false);
+      if (!await checkLocalCompositionSupport(input.server, input.nativeComposition.version)) {
+        throw new ImageTaskError("This worker lacks the required foreground-removal nodes or model for scene composition. No rectangular or unmasked composition was submitted.", false);
       }
     }
     if (input.referenceMode === "native-reference-edit" && !nativeReferenceResizeMode) {
@@ -1586,7 +1590,7 @@ export async function pollImageTask(task: ImageTask): Promise<ImageTaskResult> {
     const error = localHistoryError(entry);
     if (error) throw new ImageTaskError(error, false);
     const composition = task.metadata.nativeComposition as NativeComposition | undefined;
-    if (composition?.version === 3) {
+    if (composition) {
       if (!localHistoryIsComplete(entry)) return { status: "RUNNING" };
       const masks = task.metadata.compositionMaskOutputs as { nodeId: string; name: string; width: number; height: number }[] | undefined;
       if (!Array.isArray(masks) || masks.length !== composition.subjects.length) {
@@ -1606,7 +1610,7 @@ export async function pollImageTask(task: ImageTask): Promise<ImageTaskResult> {
         }
       }
     }
-    const outputs = localOutputDescriptors(entry, composition?.version === 3 ? ["18"] : undefined);
+    const outputs = localOutputDescriptors(entry, composition ? ["18"] : undefined);
     if (outputs.length > 0) {
       const images = await Promise.all(outputs.map(async (output) => ({
         bytes: await downloadLocalOutput(server, output),

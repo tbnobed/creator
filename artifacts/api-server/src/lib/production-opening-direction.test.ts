@@ -49,14 +49,15 @@ test("active same-scene work blocks changed direction but allows reviewed altern
   assert.throws(()=>reviewOpeningDirection(state,scene,{expectedDirection:current,direction:"changed"}),/queued openings/);
   assert.doesNotThrow(()=>reviewOpeningDirection(state,scene,{expectedDirection:current,direction:current}));
 });
-test("single-subject corrections use approved originals and the reviewed replacement action",()=>{
+test("single-subject placement uses approved originals and rejects unsupported free-text corrections",()=>{
   const {state,scene}=fixture();
   scene.characters=scene.characters.slice(0,1);
   state.characters=state.characters.slice(0,1);
   reviewOpeningDirection(state,scene,{expectedDirection:scene.shots[0].prompt,direction:"Subject A waits beside the entrance."});
-  const inputs=openingGenerationInputs(state,scene,"Adjust the framing.");
+  assert.throws(()=>openingGenerationInputs(state,scene,"Adjust the framing."),/cannot apply free-text/);
+  const inputs=openingGenerationInputs(state,scene);
   assert.ok(inputs.prompt.includes(scene.shots[0].prompt));
-  assert.ok(inputs.prompt.includes("Adjust the framing."));
+  assert.equal(inputs.composition?.version,4);
   assert.ok(!inputs.ids.includes("old"));
   assert.deepEqual(inputs.ids,["set-image","Subject A-image"]);
   assert.equal(inputs.sourceKey,openingInputs(state,scene).sourceKey);

@@ -336,3 +336,17 @@ mtime_ms = 1793644776660
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:825e3e6d-f4a6-475e-97d9-900f99849b4b/8febba80-4c44-47fe-9634-5de76777b704/1c8bded6-da20-4b0b-8a0a-847ab32b921c"
 storage_version_token = "1793644822091428"
 content_type = "image/png"
+
+[[outputs]]
+id = "fEseCvnfL26TTP7o3awHP"
+uri = "file://generated-artifacts/approved-placement-verification.png"
+type = "image"
+title = "Pose-preserving opening — actual reference verification"
+description = "Uses the actual approved portraits and location with whole-foreground removal. Bodies, poses and visible accessories are retained without diffusion redraws. This verification image has not been approved or attached to your production automatically."
+logical_id = "d8ef9129-345d-4461-93c9-92cbfcb589de"
+content_hash = "sha256:d512e899ab6b36815cf34ea95df17c4d6b221b6111e8475c040dc0f5fc4d72dd"
+size = 1554892
+mtime_ms = 1793722023260
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:825e3e6d-f4a6-475e-97d9-900f99849b4b/d8ef9129-345d-4461-93c9-92cbfcb589de/ebc08e53-8760-4c94-825c-8e30444afa53"
+storage_version_token = "1793722290503746"
+content_type = "image/png"

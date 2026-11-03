@@ -1,11 +1,12 @@
 import { PNG } from "pngjs";
+import { applyPortraitPlacement } from "./image-portrait-placement";
 
 type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
 export type NativeComposition = {
-  version: 3;
+  version: 3 | 4;
   backgroundPrompt: string;
   backgroundReferenceIndexes: number[];
-  subjects: { name: string; referenceIndex: number; prompt: string; x: number; y: number; width: number; height: number }[];
+  subjects: { name: string; kind?: "prop"; referenceIndex: number; prompt: string; x: number; y: number; width: number; height: number }[];
 };
 
 export const compositionSegmentationModel = "sam3.1_multiplex_fp16.safetensors";
@@ -13,7 +14,7 @@ export const compositionNodeClasses = ["SolidMask", "ImageCrop", "FeatherMask", 
   "CheckpointLoaderSimple", "SAM3_Detect", "MaskComposite", "GrowMask", "MaskToImage", "ImageBlur", "ImageToMask"];
 
 export function validateNativeComposition(plan: NativeComposition, width: number, height: number, referenceCount: number) {
-  if (plan.version !== 3 || !plan.backgroundPrompt?.trim() || !plan.subjects.length || plan.subjects.length > 3
+  if (![3, 4].includes(plan.version) || !plan.backgroundPrompt?.trim() || !plan.subjects.length || plan.subjects.length > 3
     || !plan.backgroundReferenceIndexes.includes(0)) throw new Error("Invalid regional composition plan.");
   const references = [...plan.backgroundReferenceIndexes, ...plan.subjects.map(s => s.referenceIndex)];
   if (references.length !== referenceCount || new Set(references).size !== referenceCount
@@ -81,8 +82,13 @@ export function validateCompositionMask(bytes: Buffer, subject: { name: string; 
 }
 
 /** Separate samplers and disjoint crops: other identities cannot enter a character's denoising pass. */
-export function applyNativeComposition(graph: Graph, plan: NativeComposition, encodings: string[], width: number, height: number) {
+export function applyNativeComposition(graph: Graph, plan: NativeComposition, encodings: string[], width: number, height: number,
+  dimensions: Array<{ width: number; height: number } | null> = []) {
   validateNativeComposition(plan, width, height, encodings.length);
+  if (plan.version === 4) {
+    applyPortraitPlacement(graph, plan, encodings, width, height, dimensions);
+    return;
+  }
   let next = 1000;
   const add = (class_type: string, inputs: Record<string, unknown>) => {
     const id = String(next++); graph[id] = { class_type, inputs }; return id;

@@ -1164,7 +1164,7 @@ export async function createImageJob(input: {
     for (const candidate of candidates) {
       try {
         if (await serverHasCapacity(candidate) && await checkLocalImageModel(model.id, candidate, { referenceMode: input.referenceMode })
-          && (!nativeComposition || await checkLocalCompositionSupport(candidate))) {
+          && (!nativeComposition || await checkLocalCompositionSupport(candidate, nativeComposition.version))) {
           server = candidate;
           break;
         }
@@ -1175,7 +1175,7 @@ export async function createImageJob(input: {
     if (!server) {
       throw new ImageStudioRequestError(
         nativeComposition
-          ? "No local GPU with character-segmentation support is currently available at safe render capacity."
+          ? "No local GPU with the required foreground-removal model and nodes is currently available at safe render capacity."
           : "All compatible local GPUs are at safe render capacity or unavailable",
         409,
       );

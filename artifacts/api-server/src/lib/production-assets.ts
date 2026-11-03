@@ -45,6 +45,7 @@ export async function mutateProductionAsset(row: ProductionProjectRow, action: s
       approveOpeningCandidate(scene,payload.assetId,sourceKey);
     } else if(action==="generate-scene-opening") {
       const correction=typeof payload.correction==="string" ? text(payload.correction,"Opening correction",2000,false) : "";
+      if(correction) openingGenerationInputs(state,scene,correction);
       const prior=scene.opening?.assetId;
       if(correction && !prior)throw new Error("Generate or upload an opening before correcting it.");
       queueOpeningCandidates(state,scene,sourceKey,payload.count,correction);

@@ -49,7 +49,19 @@ Changing the reference-edit model alone is not a verified identity fix.
 
 **Why:** Comparisons using actual production portraits still altered anatomy after increasing FLUX sampling resolution, reversing reference order, and replacing FLUX with Qwen Image Edit 2511. The latter also lost an approved accessory and changed an upright subject into a four-legged pose.
 
-**How to apply:** Do not promote any of those alternatives on the basis of successful execution or model-card claims. Preserving original portrait pixels is a different product tradeoff: it preserves the approved pose rather than generating the scene's requested action, and requires explicit user agreement.
+**How to apply:** Do not promote any of those alternatives on the basis of successful execution or model-card claims.
+
+The user chose "Approved identity with existing poses" for scene openings: preserve the approved portraits rather than generate new action poses.
+
+**Why:** The user explicitly selected that tradeoff after repeated identity-changing generations.
+
+**How to apply:** Compose cutouts from the approved appearance references without denoising their bodies. Explain that poses and portrait lighting remain unchanged; retain the image-review step. Do not silently apply free-text corrections that this mode cannot perform. This choice applies to opening stills, not a promise about later video animation.
+
+Text-grounded subject masks can remove approved worn/carried details even when the body is correctly isolated.
+
+**Why:** Subject segmentation omitted an approved backpack; adding a generic accessory detection pass did not recover it. Whole-foreground background removal preserved it in the same production-reference comparison.
+
+**How to apply:** Inspect accessories as well as faces and anatomy when validating cutout composition. Never infer that a nonempty mask retained all approved details.
 
 Do not paste a whole generated character crop into approved scenery, even with a feathered rectangular edge. Segment only the generated subject and its visible reflection/contact details; retain the original scenery outside that mask, and fail explicitly if a required mask is empty, implausibly broad or unsupported by the selected worker.
 

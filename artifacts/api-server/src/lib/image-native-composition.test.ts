@@ -131,5 +131,34 @@ test("multi-character openings produce bounded regional plans; approved wardrobe
   assert.ok(inputs.composition);
   assert.doesNotThrow(() => validateNativeComposition(inputs.composition!, 1280, 720, 4));
   assert.doesNotMatch(inputs.composition.subjects[0].prompt, /Subject B|Subject C/);
-  assert.match(inputs.composition.subjects[0].prompt, /Creator supplied wardrobe direction/);
+  assert.equal(inputs.composition.version, 4);
+  assert.match(inputs.composition.subjects[0].prompt, /approved reference pixels and existing pose/);
+});
+
+test("pose-preserving placement uses approved pixels, preserves aspect ratio and removes diffusion nodes", () => {
+  const p = plan(); p.version = 4;
+  const graph: Record<string, { class_type: string; inputs: Record<string, unknown> }> = {
+    "1": { class_type: "UNETLoader", inputs: {} },
+    "9": { class_type: "RandomNoise", inputs: { noise_seed: 1 } },
+    "14": { class_type: "LoadImage", inputs: { image: "setting.png" } },
+    "18": { class_type: "SaveImage", inputs: {} },
+  };
+  const encodings = ["unused"];
+  for (let i = 1; i <= 3; i++) {
+    graph[`load${i}`] = {class_type:"LoadImage",inputs:{image:`approved-${i}.png`}};
+    graph[`resize${i}`] = {class_type:"ImageScale",inputs:{image:[`load${i}`,0]}};
+    graph[`encode${i}`] = {class_type:"VAEEncode",inputs:{pixels:[`resize${i}`,0]}};
+    encodings.push(`encode${i}`);
+  }
+  applyNativeComposition(graph,p,encodings,800,448,Array(4).fill({width:768,height:1024}));
+  assert.equal(Object.values(graph).filter(n=>n.class_type==="RemoveBackground").length,3);
+  assert.equal(Object.values(graph).filter(n=>n.class_type==="SaveImage").length,4);
+  assert.ok(Object.values(graph).every(n=>!["UNETLoader","VAEEncode","VAEDecode","SamplerCustomAdvanced","KSampler"].includes(n.class_type)));
+  for (let i=1;i<=3;i++) {
+    const fit=Object.values(graph).find(n=>n.class_type==="ImageScale" && (n.inputs.image as string[])?.[0]===`load${i}`)!;
+    assert.equal(fit.inputs.width,240);
+    assert.equal(fit.inputs.height,320);
+  }
+  const broken = structuredClone(p);
+  assert.throws(()=>applyNativeComposition({},broken,encodings,800,448), /dimensions are missing/);
 });

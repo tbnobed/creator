@@ -40,7 +40,7 @@ test("locked visual references, not possibly contradictory creation prose, defin
   assert.match(inputs.prompt,/approved identity reference/);
   for(const subject of inputs.composition!.subjects){
     assert.doesNotMatch(subject.prompt,/UNAPPROVED_DESIGN_DESCRIPTION/);
-    assert.match(subject.prompt,/approved character, not an inspiration/);
+    assert.match(subject.prompt,/approved reference pixels and existing pose/);
   }
 });
 
