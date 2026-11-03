@@ -51,11 +51,11 @@ Changing the reference-edit model alone is not a verified identity fix.
 
 **How to apply:** Do not promote any of those alternatives on the basis of successful execution or model-card claims.
 
-The user chose "Approved identity with existing poses" for scene openings: preserve the approved portraits rather than generate new action poses.
+The user rejected fixed-pose cutout placement as a fix for scene generation and requires both approved identities and requested scene actions.
 
-**Why:** The user explicitly selected that tradeoff after repeated identity-changing generations.
+**Why:** Although the user previously selected existing poses, they subsequently explained that this restricted workaround does not meet the generation requirement. They explicitly forbid hardcoding workflows around a single failure.
 
-**How to apply:** Compose cutouts from the approved appearance references without denoising their bodies. Explain that poses and portrait lighting remain unchanged; retain the image-review step. Do not silently apply free-text corrections that this mode cannot perform. This choice applies to opening stills, not a promise about later video animation.
+**How to apply:** Do not present cutout placement, separate fixed regions, or successful execution as a repaired generation workflow. Investigate the actual model inputs and verify identity plus authored action before promoting a replacement. Do not substitute new per-character or per-scene rules.
 
 Text-grounded subject masks can remove approved worn/carried details even when the body is correctly isolated.
 
