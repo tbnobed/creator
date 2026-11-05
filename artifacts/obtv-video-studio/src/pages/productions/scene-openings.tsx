@@ -8,6 +8,7 @@ export function SceneOpenings({state,run,busy}:{state:ProductionState;run:RunAct
   const upload=useUploadAsset();
   const [error,setError]=useState("");
   const [count,setCount]=useState(1);
+  const [approval,setApproval]=useState<{sceneNumber:number;assetId:string;mediaUrl?:string;key?:string;stale:boolean}|null>(null);
   const [review,setReview]=useState<{sceneNumber:number;expectedDirection:string;direction:string;correction?:string}|null>(null);
   const startReview=(scene:ProductionState["story"]["scenes"][number],correction?:string)=>{
     const direction=scene.shots?.[0]?.prompt||scene.action;
@@ -36,19 +37,28 @@ export function SceneOpenings({state,run,busy}:{state:ProductionState;run:RunAct
         <label className={`inline-flex h-9 w-9 items-center justify-center rounded-md ${busy||upload.isPending ? "pointer-events-none opacity-50" : "cursor-pointer hover:bg-accent"}`} title="Upload composed opening">
           <Upload className="h-4 w-4"/><input type="file" className="sr-only" aria-label={`Upload opening ${scene.sceneNumber}`} accept="image/png,image/jpeg,image/webp" disabled={busy||upload.isPending} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setError("");try{const result=await upload.mutateAsync({data:f});await run("set-scene-opening",{sceneNumber:scene.sceneNumber,assetId:result.asset.id});}catch(cause){setError(cause instanceof Error?cause.message:"Upload failed.");}finally{e.target.value="";}}}/>
         </label>
-        <Button size="icon" variant="ghost" title={approved?"Opening approved":ref?.status==="STALE"?"Inputs changed; regenerate opening":"Approve opening"} aria-label={`Approve opening ${scene.sceneNumber}`} className={approved?"text-emerald-400 disabled:opacity-100":""} disabled={busy||!ref?.assetId||approved||ref.status!=="READY"} onClick={()=>void run("approve-scene-opening",{sceneNumber:scene.sceneNumber,assetId:ref?.assetId})}><CheckCircle2 className="h-4 w-4"/></Button>
+        <Button size="icon" variant="ghost" title={approved?"Opening approved":"Review and approve opening"} aria-label={`Approve opening ${scene.sceneNumber}`} className={approved?"text-emerald-400 disabled:opacity-100":""} disabled={busy||!ref?.assetId||approved||!["READY","STALE"].includes(ref.status)||!ref.reviewKey} onClick={()=>setApproval({sceneNumber:scene.sceneNumber,assetId:ref!.assetId!,mediaUrl:ref?.mediaUrl,key:ref?.reviewKey,stale:ref?.status==="STALE"})}><CheckCircle2 className="h-4 w-4"/></Button>
+        {ref?.status==="STALE"&&<p className="w-full text-xs text-amber-500">Earlier inputs or generation settings differ. Review and approve this existing image without regenerating.</p>}
         {history.length>0&&<details className="w-full text-xs">
           <summary className="cursor-pointer text-muted-foreground">Versions ({history.length}) — preview and approve</summary>
           <div className="mt-2 flex flex-wrap gap-3">{history.map((item,index)=><div key={item.id??item.assetId??index} className="w-32 rounded border border-border p-2">
             {item.mediaUrl&&<a href={item.mediaUrl} target="_blank" rel="noreferrer" title={`Preview version ${index+1}`}><img src={item.mediaUrl} alt={`Scene ${scene.sceneNumber}, version ${index+1}`} className="h-20 w-full rounded object-contain"/></a>}
             <div className="mt-1 flex items-center justify-between">
               <span>V{index+1} · {ref?.approvedAssetId===item.assetId&&item.assetId ? "Approved" : item.status.toLowerCase()}</span>
-              <Button size="icon" variant="ghost" title={item.status==="STALE"?"Inputs changed; cannot approve this version":"Approve this version"} aria-label={`Approve scene ${scene.sceneNumber} version ${index+1}`} disabled={busy||item.status!=="READY"||!item.assetId||ref?.approvedAssetId===item.assetId} onClick={()=>void run("approve-scene-opening",{sceneNumber:scene.sceneNumber,assetId:item.assetId})}><CheckCircle2 className="h-4 w-4"/></Button>
+              <Button size="icon" variant="ghost" title="Review and approve this version" aria-label={`Approve scene ${scene.sceneNumber} version ${index+1}`} disabled={busy||!["READY","STALE"].includes(item.status)||!item.assetId||!item.reviewKey||ref?.approvedAssetId===item.assetId} onClick={()=>setApproval({sceneNumber:scene.sceneNumber,assetId:item.assetId!,mediaUrl:item.mediaUrl,key:item.reviewKey,stale:item.status==="STALE"})}><CheckCircle2 className="h-4 w-4"/></Button>
             </div>
             {item.error&&<p className="mt-1 text-destructive">{item.error}</p>}
           </div>)}</div>
         </details>}
         {ref?.assetId && <p className="w-full text-xs text-muted-foreground">To change a cutout, update its approved reference and regenerate. For custom framing or image edits, upload a composed opening using the upload button above. Free-text image corrections are not applied in pose-preserving mode.</p>}
+        {approval?.sceneNumber===scene.sceneNumber&&<section aria-label="Review opening approval" className="w-full space-y-3 rounded border border-border p-3">
+          <h4 className="text-sm font-semibold">Approve this image for the current scene?</h4>
+          {approval.mediaUrl&&<img src={approval.mediaUrl} alt="Opening selected for approval" className="max-h-96 w-full object-contain"/>}
+          <p className="text-xs text-muted-foreground">{approval.stale?"This image was made with earlier inputs or generation settings. Its original generation record will be kept. ":""}Confirm that this image matches your current cast, outfits, props, location and scene direction. Approval uses this image as-is; it does not regenerate it.</p>
+          <p className="text-xs">Current direction: {scene.shots?.[0]?.prompt||scene.action}</p>
+          <p className="text-xs">Location: {scene.location} · {scene.timeOfDay}. Cast: {scene.characters.join(", ")||"None specified"}.</p>
+          <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={async()=>{const result=await run("approve-scene-opening",{sceneNumber:approval.sceneNumber,assetId:approval.assetId,reviewed:true,expectedApprovalKey:approval.key});if(result)setApproval(null);}}>Confirm approval</Button><Button size="sm" variant="ghost" disabled={busy} onClick={()=>setApproval(null)}>Cancel</Button></div>
+        </section>}
         {review?.sceneNumber===scene.sceneNumber&&<div className="w-full space-y-2 rounded border border-border p-3">
           <label htmlFor={`direction-${scene.sceneNumber}`} className="text-sm font-medium">Opening direction</label>
           <p className="text-xs text-muted-foreground">This saves the first-shot direction and determines which production subjects are included. Placement preserves their approved images and existing poses; this text does not re-pose, relight or redraw them. Review the resulting cutouts and placement before approving.</p>

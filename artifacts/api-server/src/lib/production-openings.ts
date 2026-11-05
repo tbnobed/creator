@@ -34,7 +34,11 @@ export function openingInputs(state:ProductionState,scene:ProductionScene) {
     })),
   } : undefined;
   const sourceKey=createHash("sha256").update(JSON.stringify({ids,prompt,composition,location:scene.location,timeOfDay:scene.timeOfDay,identities:cast.map(c=>c.selectedAssetId),width:state.settings.width,height:state.settings.height})).digest("hex");
-  return {ids,prompt,sourceKey,composition};
+  // Approval follows creator inputs, not implementation-specific prompt templates or graphs.
+  const approvalKey=createHash("sha256").update(JSON.stringify({ids,action,location:scene.location,timeOfDay:scene.timeOfDay,
+    cast:cast.map(c=>({id:c.id,name:c.name,identity:c.selectedAssetId})),prop:prop?.description,
+    width:state.settings.width,height:state.settings.height})).digest("hex");
+  return {ids,prompt,sourceKey,composition,approvalKey};
 }
 export function openingCorrectionPrompt(correction: string): string {
   return `Edit this single complete scene image. Preserve its exact cast, faces, materials, outfits, props, location, scenery, lighting and camera except for this requested correction: ${correction}. Do not duplicate characters or objects.`;
@@ -59,7 +63,8 @@ export function openingGenerationInputs(state: ProductionState, scene: Productio
 export function requireOpening(state:ProductionState,scene:ProductionScene) {
   const inputs=openingInputs(state,scene);
   const opening=scene.opening;
-  if(!opening?.assetId || opening.approvedAssetId!==opening.assetId || opening.sourceKey!==inputs.sourceKey) {
+  if(!opening?.assetId || opening.approvedAssetId!==opening.assetId
+    || (opening.approvedInputsKey ? opening.approvedInputsKey!==inputs.approvalKey : opening.sourceKey!==inputs.sourceKey)) {
     throw new Error(`Review and approve the current opening image for Scene ${scene.sceneNumber} (${scene.title}) in Create before rendering. It must contain the cast, outfits, props and location together.`);
   }
   return opening;

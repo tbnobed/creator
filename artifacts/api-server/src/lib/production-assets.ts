@@ -40,9 +40,11 @@ export async function mutateProductionAsset(row: ProductionProjectRow, action: s
     if(state.tasks.some(t=>t.type!=="opening" && ["QUEUED","RUNNING"].includes(t.status)))throw new Error("Wait for character, wardrobe and location generation to finish.");
     if(action==="generate-scene-opening") reviewOpeningDirection(state,scene,payload);
     const history=openingHistory(scene);
-    const {sourceKey}=openingInputs(state,scene);
+    const {sourceKey,approvalKey}=openingInputs(state,scene);
     if(action==="approve-scene-opening") {
-      approveOpeningCandidate(scene,payload.assetId,sourceKey);
+      if(payload.reviewed === true && payload.expectedApprovalKey !== approvalKey)
+        throw new Error("Production inputs changed during review. Reopen the image and review it against the current inputs.");
+      approveOpeningCandidate(scene,payload.assetId,sourceKey,approvalKey,payload.reviewed === true);
     } else if(action==="generate-scene-opening") {
       const correction=typeof payload.correction==="string" ? text(payload.correction,"Opening correction",2000,false) : "";
       if(correction) openingGenerationInputs(state,scene,correction);

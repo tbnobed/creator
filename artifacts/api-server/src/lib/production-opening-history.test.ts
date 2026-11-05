@@ -51,6 +51,22 @@ test("approval rejects stale, foreign, missing and unfinished candidates",()=>{
   ];
   for(const id of ["stale","pending","foreign",undefined])assert.throws(()=>approveOpeningCandidate(scene,id,"current"),/Choose a completed/);
 });
+test("explicit review accepts old completed images without rewriting their provenance",()=>{
+  const {scene}=fixture();
+  scene.openingHistory=[
+    {assetId:"old",sourceKey:"original-generation",status:"STALE"},
+    {assetId:"active",sourceKey:"current",status:"RUNNING"},
+    {assetId:"failed",sourceKey:"current",status:"FAILED"},
+  ];
+  approveOpeningCandidate(scene,"old","new-generation","current-inputs",true);
+  assert.equal(scene.opening?.approvedAssetId,"old");
+  assert.equal(scene.opening?.sourceKey,"original-generation");
+  assert.equal(scene.opening?.approvedInputsKey,"current-inputs");
+  assert.equal(scene.opening?.status,"READY");
+  for(const id of ["active","failed","foreign"])
+    assert.throws(()=>approveOpeningCandidate(scene,id,"current","current-inputs",true));
+  assert.throws(()=>approveOpeningCandidate(scene,"old","new-generation","current-inputs",false));
+});
 test("queue count validation is atomic and preserves correction sources",()=>{
   const {state,scene}=fixture();
   for(const count of [0,5,1.5,"2"])assert.throws(()=>queueOpeningCandidates(state,scene,"same",count));

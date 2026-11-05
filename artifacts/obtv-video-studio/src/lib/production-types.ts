@@ -10,7 +10,7 @@ export interface Scene {
   characters: string[]; action: string; dialogue: string; shots?: SceneShot[];
   durationSeconds?: number;
 }
-export interface OpeningCandidate { id?:string;assetId?:string;mediaUrl?:string;approvedAssetId?:string;sourceKey:string;status:string;error?:string }
+export interface OpeningCandidate { id?:string;assetId?:string;mediaUrl?:string;approvedAssetId?:string;approvedInputsKey?:string;reviewKey?:string;sourceKey:string;status:string;error?:string }
 export interface Story {
   summary: string; script: string; targetMinutes: TargetMinutes; scriptName?: string;
   sourceMode?: "summary" | "script";

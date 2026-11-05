@@ -10,11 +10,21 @@ export function presentProduction(row: ProductionProjectRow) {
   const state=structuredClone(stateOf(row));
   for(const scene of state.story.scenes) if(scene.opening) {
     let stale=false;
-    try {stale=scene.opening.sourceKey!==openingInputs(state,scene).sourceKey;} catch {stale=true;}
+    try {
+      const inputs=openingInputs(state,scene);
+      scene.opening.reviewKey=inputs.approvalKey;
+      stale=scene.opening.approvedInputsKey
+        ? scene.opening.approvedInputsKey!==inputs.approvalKey
+        : scene.opening.sourceKey!==inputs.sourceKey;
+    } catch {stale=true;}
     if(stale){scene.opening.approvedAssetId=undefined;scene.opening.status="STALE";}
   }
   for(const scene of state.story.scenes) for(const candidate of scene.openingHistory??[]) {
-    try { if(candidate.sourceKey!==openingInputs(state,scene).sourceKey)candidate.status="STALE"; }
+    try {
+      const inputs=openingInputs(state,scene);
+      candidate.reviewKey=inputs.approvalKey;
+      if(candidate.sourceKey!==inputs.sourceKey && ["READY","STALE"].includes(candidate.status))candidate.status="STALE";
+    }
     catch { candidate.status="STALE"; }
   }
   return { id: row.id, title: row.title, revision: row.revision, state, renderProjectId: row.renderProjectId, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };

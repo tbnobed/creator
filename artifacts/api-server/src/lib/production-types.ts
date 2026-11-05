@@ -1,7 +1,7 @@
 import { isProductionDirectionLabel } from "./production-script-cues";
 
 export type ProductionImage = { assetId: string; mediaUrl: string; label?: string };
-export type OpeningCandidate = { id?: string; assetId?: string; mediaUrl?: string; approvedAssetId?: string; sourceKey: string; status: string; error?: string };
+export type OpeningCandidate = { id?: string; assetId?: string; mediaUrl?: string; approvedAssetId?: string; approvedInputsKey?: string; reviewKey?: string; sourceKey: string; status: string; error?: string };
 export type ProductionScene = {
   opening?: OpeningCandidate;
   openingHistory?: OpeningCandidate[];

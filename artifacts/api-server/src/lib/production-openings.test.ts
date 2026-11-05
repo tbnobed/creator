@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {emptyProduction} from "./production-types";
 import {openingCorrectionPrompt,openingInputs,requireOpening} from "./production-openings";
 import {applyProductionPatch} from "./production-store";
+import {presentProduction} from "./production-store";
+import {approveOpeningCandidate} from "./production-opening-history";
 function fixture(){
   const s=emptyProduction();
   s.story.scenes=[{sceneNumber:1,title:"Room",location:"Room",timeOfDay:"Day",characters:[],action:"A ball rolls",dialogue:""}];
@@ -17,6 +19,24 @@ test("opening approval is required and becomes stale when composition inputs cha
   scene.opening.approvedAssetId="frame";
   assert.equal(requireOpening(s,scene).assetId,"frame");
   s.settings.width=1920;
+  assert.throws(()=>requireOpening(s,scene),/approve/);
+});
+test("reviewed old images survive reload and workflow changes but not changed scene inputs",()=>{
+  const s=fixture(),scene=s.story.scenes[0];
+  scene.openingHistory=[{assetId:"old-frame",sourceKey:"earlier-workflow",status:"READY"}];
+  const inputs=openingInputs(s,scene);
+  approveOpeningCandidate(scene,"old-frame",inputs.sourceKey,inputs.approvalKey,true);
+  assert.equal(requireOpening(s,scene).assetId,"old-frame");
+  const row={state:s,id:"test",tenantId:"test-tenant",createdByUserId:"test-user",title:"Test",revision:1,renderProjectId:null,createdAt:new Date(),updatedAt:new Date()};
+  const presented=presentProduction(row as Parameters<typeof presentProduction>[0]);
+  assert.equal(presented.state.story.scenes[0].opening?.approvedAssetId,"old-frame");
+  assert.equal(presented.state.story.scenes[0].opening?.status,"READY");
+  assert.equal(presented.state.story.scenes[0].opening?.reviewKey,inputs.approvalKey);
+  scene.action="A different requested action";
+  assert.throws(()=>requireOpening(s,scene),/approve/);
+  assert.equal(presentProduction(row as Parameters<typeof presentProduction>[0]).state.story.scenes[0].opening?.status,"STALE");
+  scene.action="A ball rolls";
+  s.places[0].assetId="different-location";
   assert.throws(()=>requireOpening(s,scene),/approve/);
 });
 test("draft saves retain only server-owned opening approval, never client-forged approval",()=>{

@@ -10,12 +10,15 @@ export function openingHistory(scene: ProductionScene): OpeningCandidate[] {
   return history;
 }
 
-export function approveOpeningCandidate(scene: ProductionScene, assetId: unknown, sourceKey: string) {
+export function approveOpeningCandidate(scene: ProductionScene, assetId: unknown, sourceKey: string,
+  approvalKey?: string, reviewed = false) {
   if(typeof assetId!=="string" || !assetId)throw new Error("Choose a completed opening image.");
-  const candidate = openingHistory(scene).find(item => item.assetId === assetId && item.status === "READY" && item.sourceKey === sourceKey);
+  const candidate = openingHistory(scene).find(item => item.assetId === assetId
+    && ["READY","STALE"].includes(item.status)
+    && ((item.status === "READY" && item.sourceKey === sourceKey) || (reviewed && !!approvalKey)));
   if (!candidate) throw new Error("Choose a completed opening made with the current scene, cast, wardrobe and location inputs.");
   // A later completion must never replace a deliberate approval.
-  scene.opening = { ...candidate, approvedAssetId: candidate.assetId };
+  scene.opening = { ...candidate, status:"READY", approvedAssetId: candidate.assetId, approvedInputsKey: approvalKey };
 }
 
 export function queueOpeningCandidates(state: ProductionState, scene: ProductionScene, sourceKey: string, count: unknown = 1, correction = "") {

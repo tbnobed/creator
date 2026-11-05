@@ -71,7 +71,13 @@ Creators must be able to queue multiple opening-image alternatives and approve a
 
 **Why:** The user explicitly requested simultaneous alternatives and the ability to choose earlier results, rather than being forced to approve only the latest generation.
 
-**How to apply:** Keep version history and approval separate from job progress. Preserve previews of stale results without permitting them to bypass changed cast, wardrobe, scene or location requirements.
+**How to apply:** Keep version history and approval separate from job progress. Internal prompt/workflow changes must not invalidate a creator's reviewed approval. Older completed images may be explicitly re-reviewed against current production inputs without regeneration; never silently approve changed cast, wardrobe, scene or location requirements.
+
+Approval eligibility and generation provenance are separate contracts.
+
+**Why:** The user could not approve any existing renders after internal generation changes altered their fingerprints. They authorized approving older images through explicit review rather than forcing regeneration.
+
+**How to apply:** Retain the original generation record when approving an old image. Bind the new approval to creator-controlled inputs and reject confirmation if those inputs change during review.
 
 **Why:** An approved multi-character scene acquired a vertical sky seam where separately generated crops met. The first subject-only mask removed that seam but also removed a character's water reflection; a separate reflection mask restored that contact detail in the live local test.
 
