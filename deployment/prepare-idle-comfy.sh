@@ -3,11 +3,13 @@
 # Stages an isolated ComfyUI runtime; does not start services or use a GPU.
 set -euo pipefail
 ROOT="${1:?Usage: prepare-idle-comfy.sh /absolute/staging/path}"
-COMMIT="40c4fcdf513a4523e39d54a9d391908af8df8171"
+COMMIT="36da3ff763687eab86a35e1019995dd1fb369b0d"
 case "$ROOT" in /*) ;; *) echo "An absolute path is required" >&2; exit 1;; esac
 mkdir -p "$ROOT"
 if [ ! -d "$ROOT/app/.git" ]; then
-  git clone --depth 1 --branch v0.35.0 https://github.com/comfyanonymous/ComfyUI.git "$ROOT/app"
+  git clone --depth 1 --no-checkout https://github.com/comfyanonymous/ComfyUI.git "$ROOT/app"
+  git -C "$ROOT/app" fetch --depth 1 origin "$COMMIT"
+  git -C "$ROOT/app" checkout --detach "$COMMIT"
 fi
 test "$(git -C "$ROOT/app" rev-parse HEAD)" = "$COMMIT"
 if [ ! -x "$ROOT/runtime/bin/python" ]; then

@@ -1,4 +1,4 @@
-# Additional dual RTX 5090 — image handoffs verified, rollout incomplete
+# Additional dual RTX 5090 — ComfyUI ready on the private LAN
 
 ## Target and scope
 
@@ -25,15 +25,14 @@ renders. Idle ComfyUI CUDA contexts remain resident (about 734 MiB observed);
 the policy prevents competing render workloads, not every CUDA context.
 
 The existing `comfyui-image.service` and `comfyui-video.service` masks were
-preserved. Do not remove these masks or register a new live worker before the
-sharing policy is enforceable.
+preserved. The new services use the coordinated execution gate instead.
 
 ## Separate staging installation
 
 `/opt/comfyui/obtv-idle` contains:
 
 - `app`: ComfyUI v0.35.0, commit
-  `40c4fcdf513a4523e39d54a9d391908af8df8171`.
+  `36da3ff763687eab86a35e1019995dd1fb369b0d`, matching the source's upstream revision.
 - `runtime`: isolated Python environment, Torch 2.14.0+cu130,
   torchaudio 2.11.0+cu130, torchvision 0.29.1+cu130.
   Torchaudio 2.14.0 is not available in the CUDA 13.0 index; the installed
@@ -49,32 +48,50 @@ and terminates that instance. Neither script enables a production service.
 Initial CPU validation passed for native MiniMax H3 image-to-video,
 ReferenceLatent, UNET/CLIP/VAE loaders, and GGUF loader. Both GPUs subsequently
 completed a real FLUX render through the gate and restored their workers.
+After revision alignment, both also completed native H3 FL2VA tests at
+768×512, 56 frames, 24 fps, 20 steps. MP4 streams decoded fully; sampled frames
+showed a coherent red teapot with steam and stable lighting. The sixth contact
+sheet cell is empty padding, not a black frame in the video.
 Images are in each worker's output/idle-handoff directory.
-The source worker uses later frontend/kitchen patch versions than the v0.35.0
-release tag; this is not an exact runtime clone.
+Frontend, templates, and kitchen dependencies were subsequently aligned to the
+source revision; pip check passed. The source has a local StringFormat change
+that returns empty text unless a marker is present; that change was deliberately
+not copied. These are short smoke tests, not sustained-load, full-resolution,
+speech, or universal model-family qualification.
 
-## Remaining before use
+## Verification boundaries and application connection
 
 1. Failure recovery has six mock-based tests; normal handoff has real GPU tests.
    Forced-crash recovery has not been exercised on the live services.
 2. Copy or download and checksum-verify the source worker's model set.
-   FLUX Klein, Qwen Image, and Z-Image weights/encoders/VAEs are now installed
-   with upstream SHA-256 verification. Only FLUX has been render-tested here.
-   Video weights and exact source parity remain incomplete.
-   The source's two H3 NVFP4 diffusion filenames were not found in the inspected
-   official MiniMax H3 repository; verify their actual provenance or transfer
-   the original files rather than silently substituting another quantization.
-3. Establish private, authenticated connectivity, then pin one service per
-   physical GPU and test actual image/video workloads after reserving the GPU.
+   All 26 model files now match the source's SHA-256 values, including H3
+   NVFP4, LTX, Wan, SAM, and image models. File parity is not render
+   qualification for every model family.
+   The operator authorized the same SSH login on the source at
+   `192.168.201.221:22` (`obtv-llm3`). A read-only copy with source SHA-256
+   verification completed through `copy_models.py`, producing
+   `verification/model-parity.json`. Do not substitute another H3 quantization.
+3. Both services are pinned to physical GPU UUIDs and reachable on the private
+   LAN. ComfyUI itself is unauthenticated; keep it on the trusted network or use
+   an authenticated gateway. Do not forward these ports publicly.
 4. Register only verified capabilities in the application environment that
    actually dispatches production jobs.
 
-This staging work is **not a ready-to-render installation**.
+The server is ready for private-network image/video rendering. Application
+worker registration and connectivity from the actual application host have not
+been performed; do not equate LAN checks with production-app integration.
 
 ## Services and incident
 
-`obtv-idle-comfy@0` and `@1` are running on loopback ports 8188 and 8189 for
-verification only. They are not enabled at boot or registered in the application.
+`obtv-idle-comfy@0` and `@1` are enabled at boot with bounded failure restarts:
+
+- GPU 0: `http://192.168.200.165:8188`
+- GPU 1: `http://192.168.200.165:8189`
+
+Both returned HTTP 200 from the existing 5090 server over the LAN after final
+configuration. Existing ingestion containers remained running through the final
+configuration; CaptionForge health returned HTTP 200. No public routing or
+application registration changed.
 The helper and gate are root-owned under `/usr/local/lib/obtv-idle-comfy`.
 The helper only grants leases to descendants of the matching managed service.
 Original ComfyUI masks remain intact.

@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 """Install isolated per-GPU execution gates on the verified additional host."""
+import argparse
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -25,6 +27,13 @@ def write(path, content, mode=0o644):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--listen", default="127.0.0.1")
+    parser.add_argument("--restart-on-failure", action="store_true")
+    args = parser.parse_args()
+    address = ipaddress.ip_address(args.listen)
+    if address.is_unspecified or not address.is_private:
+        raise RuntimeError("Bind to an explicit private or loopback address")
     if os.geteuid() != 0:
         raise RuntimeError("Run as root")
     if run("hostname") != "obtv-llm-2":
@@ -113,9 +122,10 @@ WorkingDirectory={ROOT}/app
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/etc/obtv-idle-comfy-%i.env
 ExecStartPre=+/usr/local/lib/obtv-idle-comfy/lease.py recover %i
-ExecStart={ROOT}/runtime/bin/python {ROOT}/app/main.py --listen 127.0.0.1 --port ${{PORT}} --disable-auto-launch --cache-none --input-directory {ROOT}/worker-%i/input --output-directory {ROOT}/worker-%i/output --temp-directory {ROOT}/worker-%i/temp --user-directory {ROOT}/worker-%i/user
+ExecStart={ROOT}/runtime/bin/python {ROOT}/app/main.py --listen {args.listen} --port ${{PORT}} --disable-auto-launch --cache-none --input-directory {ROOT}/worker-%i/input --output-directory {ROOT}/worker-%i/output --temp-directory {ROOT}/worker-%i/temp --user-directory {ROOT}/worker-%i/user
 ExecStopPost=+/usr/local/lib/obtv-idle-comfy/lease.py recover %i
-Restart=no
+Restart={'on-failure' if args.restart_on_failure else 'no'}
+RestartSec=15
 TimeoutStopSec=infinity
 KillMode=control-group
 LimitNOFILE=1048576
@@ -135,7 +145,7 @@ WantedBy=multi-user.target
     if before != after:
         raise RuntimeError("Unexpected ingestion restart during supervisor reattachment")
     print("Installed gates. Existing ingestion process IDs/start times unchanged.")
-    print("ComfyUI services remain stopped and disabled until validation.")
+    print("Service configuration installed; existing running services were not restarted.")
 
 
 if __name__ == "__main__":
