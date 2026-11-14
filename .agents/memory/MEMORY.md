@@ -40,3 +40,4 @@
 - [Prompt-first characters](character-creation-ux.md) — Generate from a prompt first; dossier details are optional, not prerequisites.
 - [Simple location creation](location-creation-ux.md) — One shared description and generate/upload choice; advanced metadata and image editing stay optional.
 - [Guided production policy](production-workflow-policy.md) — Full screenplay drafts, per-step local/paid model choice, GB10 writing, and honest continuity review.
+- [Idle GPU coordination](idle-gpu-coordination.md) — Coordinate job intake, not utilization; replacing only a Compose CLI parent can stop all containers.
