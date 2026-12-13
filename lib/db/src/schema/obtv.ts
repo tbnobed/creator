@@ -276,7 +276,12 @@ export const generationJobsTable = pgTable("obtv_generation_jobs", {
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
-});
+}, (table) => [
+  // The Creations page lists a tenant's newest jobs first; without this the
+  // database sorts every job row on each page load. Ascending columns let
+  // Postgres scan backwards to satisfy ORDER BY created_at DESC, id DESC.
+  index("obtv_generation_jobs_tenant_created_idx").on(table.tenantId, table.createdAt, table.id),
+]);
 
 export const longFormProjectsTable = pgTable("obtv_long_form_projects", {
   id: uuid("id").defaultRandom().primaryKey(),

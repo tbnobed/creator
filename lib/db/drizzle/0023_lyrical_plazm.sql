@@ -1,0 +1,1 @@
+CREATE INDEX "obtv_generation_jobs_tenant_created_idx" ON "obtv_generation_jobs" USING btree ("tenant_id","created_at","id");
