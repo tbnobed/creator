@@ -1,24 +1,39 @@
-# Image generation models — setup and download (handoff for Claude Code)
+# Image generation models: setup and download (handoff for Claude Code)
 
-Goal: install the OBTV local image-generation models on a GPU worker, including
+Goal: install the OBTV local image-generation models on the **RTX 5090** GPU workers, including
 **Ming-Image-0.2-Design**. Read the whole file before starting.
 
 ## Ground rules (from the operator)
 
+- **Only RTX 5090 GPUs are used.** Do not install on, or plan around, the A100 / H100 machines.
 - **Download every model from Hugging Face.** Do not copy model files from any existing server.
 - Never print, log, or write passwords or `HF_TOKEN` into files. SSH details are in `replit.md` under
   "GPU worker access"; credentials are in workspace secrets.
-- Before touching a worker: check the real GPU (`nvidia-smi`), the running ComfyUI process, the models
-  directory, and the ComfyUI queue. Do not restart an occupied worker.
-- Preserve existing video, voice, CaptionForge and ingestion workloads and their Python environments.
-  Do not upgrade ComfyUI's Python/Torch to install an image model.
+- Before touching a worker: check the real GPU (`nvidia-smi` must report RTX 5090), the running
+  ComfyUI process, the models directory, system RAM (`free -g`), and the ComfyUI queue. Do not restart
+  an occupied worker.
+- Preserve existing video (MiniMax H3), voice, CaptionForge and ingestion workloads and their Python
+  environments. Do not upgrade ComfyUI's Python/Torch to install an image model.
+- On `obtv-llm-2`, ComfyUI runs only when the GPUs are idle (existing gate). Respect it.
 - Do not connect new workers to the app, assign capability tags, or submit test renders to the app
   until the operator asks. Do not run paid Cloud jobs.
 - Check free disk space first. Keep a 5 GiB reserve after all downloads.
 
-## Part A — ComfyUI image models (already supported by the app)
+## RTX 5090 hosts
+
+| Host | Access | GPUs | ComfyUI |
+| --- | --- | --- | --- |
+| `obtv-llm3` | SSH `192.168.201.221:22` via the dual-H100 host's internal network | 2× RTX 5090 32 GB | `:8188`, `:8189` |
+| `obtv-llm-2` | SSH `98.191.147.191:225` | 2× RTX 5090 32 GB | `192.168.200.165:8188` / `:8189`, idle-only, not connected to the app |
+
+Port 226 on `98.191.147.191` is a different machine (`ai-gpu-svr1`). Do not install there.
+Find each ComfyUI models directory from the running process (`ps`, service unit, `extra_model_paths.yaml`);
+do not guess.
+
+## Part A: ComfyUI image models (already supported by the app)
 
 The app's Image Studio runs these through ComfyUI. Filenames are exact; the app checks them by name.
+All three run on RTX 5090 (Blackwell) with the existing ComfyUI that already runs MiniMax H3.
 
 | Capability tag | `diffusion_models/` | `text_encoders/` | `vae/` |
 | --- | --- | --- | --- |
@@ -36,55 +51,53 @@ scp -P <port> scripts/provision-image-studio-models.py <user>@<host>:/tmp/obtv-p
 python3 /tmp/obtv-provision-image-models.py --models-dir <ComfyUI>/models
 ```
 
-Known model directories: A100 port 225 → `/home/ubuntu/ComfyUI/models`;
-port 226 → `sudo -u comfyui ... --models-dir /srv/comfyui/models`. For any other host, find the
-directory from the running ComfyUI process rather than guessing.
-
 The script must finish with `ALL IMAGE STUDIO MODEL FILES VERIFIED`. Then confirm ComfyUI lists
-the files (`GET /object_info/UNETLoader`, `/object_info/CLIPLoader`, `/object_info/VAELoader`) —
-a running ComfyUI may need a model-list refresh, not a restart.
+the files (`GET /object_info/UNETLoader`, `/object_info/CLIPLoader`, `/object_info/VAELoader`). A
+running ComfyUI may need a model-list refresh, not a restart.
 
-## Part B — Ming-Image-0.2-Design (new, NOT a ComfyUI model)
+## Part B: Ming-Image-0.2-Design (new, NOT a ComfyUI model)
 
 - Source: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design (MIT licence, public, no token needed).
-- Code: https://github.com/inclusionAI/Ming-Image (same inference code as 0.1).
 - What it is: a 6B visual-design text-to-image model (posters, product hero images, UI mockups,
   strong text rendering). It is a Diffusers-format multi-folder checkpoint (MLLM + connector + DiT + VAE),
   **not** single ComfyUI `.safetensors` files. Do not put it in `ComfyUI/models/` and do not try to load
   it with ComfyUI loader nodes.
 
-### B1. Pick the right GPU
+### B1. Runtime for RTX 5090: DiffSynth-Studio
 
-- Validated configuration: **one CUDA GPU with ≥ 80 GiB memory, BF16**. Use one of the A100 80GB
-  workers (SSH ports 225/226 — both verified as A100 80GB PCIe).
-- Its pinned environment is **Torch 2.4.0**, which does not support RTX 5090 / Blackwell (sm_120).
-  Do not install it on the 5090 machines. If the operator later wants it on a 5090, that needs the
-  DiffSynth-Studio low-VRAM path (https://github.com/modelscope/DiffSynth-Studio/tree/main/examples/ming_image)
-  with a newer Torch, and it must be tested separately. Report back instead of improvising.
-- Only use a GPU that is idle; Ming takes most of an 80 GB card while it runs.
+- **Do not use** the official `inclusionAI/Ming-Image` repo's `requirements.txt`: it pins Torch 2.4.0,
+  which has no RTX 5090 (sm_120) support, and it was validated only on 80 GB GPUs.
+- Use **DiffSynth-Studio** (https://github.com/modelscope/DiffSynth-Studio), which officially supports
+  Ming-Image-0.2-Design with VRAM management ("minimum 3 GB VRAM" by offloading). Reference scripts:
+  `examples/ming_image/model_inference_low_vram/Ming-Image-0.2-Design.py`, and the doc
+  `docs/en/Model_Details/Ming-Image.md`.
+- Memory reality on a 32 GB card: the BF16 DiT is ~12.3 GB and fits; the MLLM condition encoder is
+  ~34 GB and does not. It must be offloaded to CPU RAM or disk. Check `free -g`: CPU offload
+  needs roughly 50 GB of free system RAM; otherwise use the disk-offload config from the example.
+- Use one GPU per Ming process. Only run when that GPU is idle (no H3 render, no CaptionForge/ingestion job).
 
 ### B2. Separate environment (never ComfyUI's venv)
 
 ```bash
 sudo mkdir -p /opt/ming-image && sudo chown "$USER" /opt/ming-image
 cd /opt/ming-image
-git clone https://github.com/inclusionAI/Ming-Image code
-cd code && git rev-parse HEAD          # record the commit in your report
+git clone https://github.com/modelscope/DiffSynth-Studio.git diffsynth
+cd diffsynth && git rev-parse HEAD          # record the commit; Ming support landed 2026-11-27
 python3 -m venv /opt/ming-image/venv
 /opt/ming-image/venv/bin/pip install --upgrade pip
-/opt/ming-image/venv/bin/pip install -r requirements.txt
+# Blackwell needs a CUDA 12.8+ Torch build. DiffSynth's entropack quantization needs torch >= 2.10.
+/opt/ming-image/venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
+/opt/ming-image/venv/bin/pip install -e .
+/opt/ming-image/venv/bin/python -c "import torch; print(torch.__version__, torch.cuda.get_device_capability(0))"
 ```
 
-`requirements.txt` pins torch 2.4.0, transformers 4.57.1, diffusers 0.36.0,
-transformer-engine[pytorch] 1.11.0. If `transformer-engine` fails to build, stop and report — upstream
-says it is optional in recent commits, but confirm in `README.md` before skipping it.
-FlashAttention 2 (`flash-attn==2.7.3`) is optional; the default `eager` attention works without it.
+The last line must print a Torch ≥ 2.10 build and `(12, 0)`. If not, stop and report.
 
-### B3. Download the weights (pinned revision, ~52.9 GB)
+### B3. Download the weights (pinned revision, ~52.9 GB, Hugging Face only)
 
 ```bash
-export HF_HUB_ENABLE_HF_TRANSFER=0
-/opt/ming-image/venv/bin/huggingface-cli download inclusionAI/Ming-Image-0.2-Design \
+/opt/ming-image/venv/bin/pip install -U "huggingface_hub[cli]"
+/opt/ming-image/venv/bin/hf download inclusionAI/Ming-Image-0.2-Design \
   --revision 0d203f806e99f4979d26ea3d19f60a7bd4f2292b \
   --local-dir /opt/ming-image/models/Ming-Image-0.2-Design \
   --exclude "assets/*"
@@ -116,33 +129,36 @@ Re-run the same command to resume after an interruption. Then verify every weigh
 The small JSON configs (`config.json`, `*/config.json`, index files, `scheduler/`, tokenizer configs,
 `preprocessor_config.json`) must also be present.
 
+DiffSynth downloads from ModelScope by default. Never let it do that. Load from the local folder
+above with `ModelConfig(path=[...])` (a list of the shard files per component, and the `mllm/` folder for
+`tokenizer_config`), and set `DIFFSYNTH_SKIP_DOWNLOAD=True` before importing `diffsynth` so it cannot
+fetch anything.
+
 ### B4. One smoke test (only on an idle GPU, only with operator approval)
 
+Copy `examples/ming_image/model_inference_low_vram/Ming-Image-0.2-Design.py` to
+`/opt/ming-image/smoke.py`, keep its `vram_config` / `disk_vram_config`, change every `ModelConfig`
+to the local `path=` lists, and use a short prompt at **1024×1024**, 12 steps, `cfg_scale=1.0`, `seed=0`:
+
 ```bash
-cd /opt/ming-image/code
-CUDA_VISIBLE_DEVICES=<idle gpu> /opt/ming-image/venv/bin/python infer.py \
-  --model /opt/ming-image/models/Ming-Image-0.2-Design \
-  --task text-to-image \
-  --prompt "A clean editorial poster with the headline 'OBTV Studio' in bold sans-serif, warm studio lighting" \
-  --width 1024 --height 1024 \
-  --output-dir /opt/ming-image/outputs/smoke
+cd /opt/ming-image
+DIFFSYNTH_SKIP_DOWNLOAD=True CUDA_VISIBLE_DEVICES=<idle gpu> /opt/ming-image/venv/bin/python smoke.py
 ```
 
-Recommended settings: 12 steps, CFG 1.0, BF16; 2048×2048 default, 1024×1024 for faster drafts,
-2560×1440 for 16:9. Record load time, generation time, peak `nvidia-smi` memory, and confirm the text
-in the image is legible.
+Record: load time, generation time, peak GPU memory (`nvidia-smi --query-gpu=memory.used --format=csv -l 1`),
+peak system RAM, and whether the text in the image is legible. If it works, try 2048×2048 (the model's
+default) and report the same numbers. If it runs out of memory, switch the DiT from CPU offload to the
+disk config before trying anything else, and report.
 
-### B5. Serving (prepare only — do not connect to the app)
+### B5. Serving (prepare only, do not connect to the app)
 
-The app cannot call Ming yet: it has no adapter for it, because Ming is not a ComfyUI workflow.
-Adding it to Image Studio is a separate app change. Upstream's recommended server is vLLM-Omni
-(OpenAI-style `/v1/chat/completions`, recipe:
-https://github.com/vllm-project/vllm-omni/blob/main/recipes/inclusionAI/Ming-Image.md). Do not
-install vLLM-Omni into the Ming venv or ComfyUI's venv, and do not start a long-running service
-unless the operator asks.
+The app cannot call Ming yet. It has no adapter for it, because Ming is not a ComfyUI workflow.
+Adding it to Image Studio is a separate app change, built after the smoke-test numbers are known.
+Do not start a long-running service or open a network port unless the operator asks.
 
 ## Report back
 
-For each host: hostname, GPU model from `nvidia-smi`, models directory, Part A script result,
-Ming repo commit, Ming venv Torch/CUDA version, checksum results, disk free after install, smoke-test
-timings (if approved), and anything skipped or failed with the exact error.
+For each host: hostname, `nvidia-smi` GPU model, system RAM, ComfyUI models directory, Part A script
+result, DiffSynth commit, Torch/CUDA version and device capability, Ming checksum results, disk free
+after install, smoke-test timings and peak memory (if approved), and anything skipped or failed with
+the exact error.

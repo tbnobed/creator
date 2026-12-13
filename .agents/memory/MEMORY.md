@@ -42,3 +42,4 @@
 - [Guided production policy](production-workflow-policy.md) — Full screenplay drafts, per-step local/paid model choice, GB10 writing, and honest continuity review.
 - [Idle GPU coordination](idle-gpu-coordination.md) — Coordinate job intake, not utilization; replacing only a Compose CLI parent can stop all containers.
 - [H3-only local video](h3-only-local-video.md) — Only MiniMax H3 is offered locally; Wan/LTX stay inactive, not deleted.
+- [RTX 5090-only fleet](rtx5090-only.md) — Operator uses only RTX 5090s; target Blackwell/32 GB, never suggest A100/H100 hosts.
