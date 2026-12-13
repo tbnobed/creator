@@ -2668,12 +2668,58 @@ export async function recoverTimedOutGeneration(jobId: string): Promise<boolean>
   }
 }
 
+/**
+ * Explains why a ComfyUI prompt that has produced no video is no longer
+ * going to produce one, or returns null while it may still be running.
+ * ComfyUI keeps failed prompts in history with status_str "error"; a prompt
+ * missing from both history and the queue was lost (for example a worker restart).
+ */
+export function comfyPromptTerminalFailure(
+  history: Record<string, unknown>,
+  queue: { queue_running?: unknown[]; queue_pending?: unknown[] } | null,
+  promptId: string,
+): string | null {
+  const entry = history[promptId];
+  if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+    const status = (entry as { status?: unknown }).status;
+    if (status && typeof status === "object" && !Array.isArray(status)) {
+      const { status_str: statusStr, completed, messages } = status as {
+        status_str?: unknown; completed?: unknown; messages?: unknown;
+      };
+      if (statusStr === "error") {
+        let detail = "";
+        if (Array.isArray(messages)) {
+          for (const message of messages) {
+            if (!Array.isArray(message) || message[0] !== "execution_error") continue;
+            const data = message[1] as { exception_message?: unknown; node_type?: unknown } | undefined;
+            const text = typeof data?.exception_message === "string" ? data.exception_message.trim() : "";
+            const node = typeof data?.node_type === "string" ? data.node_type : "";
+            detail = [node, text].filter(Boolean).join(": ").slice(0, 500);
+          }
+        }
+        return detail ? `ComfyUI failed this render (${detail})` : "ComfyUI failed this render without an error message.";
+      }
+      if (completed === true || statusStr === "success") {
+        return "ComfyUI finished this render without producing a video file.";
+      }
+    }
+    return null;
+  }
+  if (!queue) return null;
+  const listed = [...(queue.queue_running ?? []), ...(queue.queue_pending ?? [])]
+    .some((row) => Array.isArray(row) && row[1] === promptId);
+  return listed
+    ? null
+    : "The GPU worker no longer has this render in its queue or history; it was likely restarted or cleared.";
+}
+
 async function monitorGeneration(jobId: string, client: ComfyUIClient, promptId: string) {
   const timeoutAt = Date.now() + generationTimeoutMs;
   const nodeProgress = new Map<string, number>();
   let lastProgressWriteAt = 0;
   let lastProgress = -1;
   let consecutiveMonitorErrors = 0;
+  let missingPromptChecks = 0;
   const persistProgress = (progress: number, currentNode: string | null) => {
     const normalized = Math.min(0.99, Math.max(0, progress));
     const now = Date.now();
@@ -2761,6 +2807,20 @@ async function monitorGeneration(jobId: string, client: ComfyUIClient, promptId:
       try {
         if (await downloadCompletedOutput(jobId, client, promptId)) return;
         consecutiveMonitorErrors = 0;
+        const history = await client.getHistory(promptId);
+        const listedInHistory = Object.prototype.hasOwnProperty.call(history, promptId);
+        const failure = comfyPromptTerminalFailure(history, listedInHistory ? null : await client.getQueue(), promptId);
+        // A prompt can briefly sit between the queue and history, so require
+        // repeated "missing" observations before treating it as lost.
+        missingPromptChecks = failure && !listedInHistory ? missingPromptChecks + 1 : 0;
+        if (failure && (listedInHistory || missingPromptChecks >= 3)) {
+          await db
+            .update(generationJobsTable)
+            .set({ status: "FAILED", currentNode: null, errorMessage: failure, failedAt: new Date() })
+            .where(and(eq(generationJobsTable.id, jobId), inArray(generationJobsTable.status, activeGenerationStatuses)));
+          logger.error({ jobId, promptId, failure }, "ComfyUI render ended without output");
+          return;
+        }
       } catch (error) {
         const transientWorkerFailure = isTransientComfyUIRequestError(error);
         if (!transientWorkerFailure) {
