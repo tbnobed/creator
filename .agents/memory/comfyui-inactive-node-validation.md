@@ -14,3 +14,4 @@ Do not infer mandatory references from an R2V label or the presence of reference
 **Why:** MiniMax H3 accepts empty reference lists, and Wan 2.2 TI2V's start image is optional even in its image-to-video template. Both construct fresh latents without uploads. The app previously blocked these valid prompt-only paths by treating reference mappings or I2V names as mandatory-image requirements.
 
 **How to apply:** Verify optionality against the node schema and execution semantics. Keep truly required I2V inputs protected, and prune omitted optional loaders rather than inventing placeholder images.
+**Guide nodes:** MiniMaxH3AddGuide errors ("needs an image or an audio to anchor") when its optional first-frame LoadImage is pruned. Unanchored guides must be bypassed (route consumers to its positive/latent inputs), not submitted. **Why:** fresh H3 Production renders without a start frame all failed on the worker.

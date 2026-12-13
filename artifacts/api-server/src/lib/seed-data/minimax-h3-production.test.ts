@@ -21,3 +21,16 @@ test("native guide anchors frame zero without consuming reference slots", () => 
     assert.deepEqual(built["136"].inputs["ref_images.ref_image_2"], ["142", 0]);
   }
 });
+
+test("renders without a first frame bypass the unanchored guide", () => {
+  const graph = createMiniMaxH3ProductionWorkflow(true);
+  const built = buildWorkflow(graph, productionMappings, { referenceImage1: "cast.png" }) as typeof graph;
+  assert.equal(built["140"], undefined);
+  assert.equal(built["141"], undefined);
+  assert.deepEqual(built["126"].inputs.conditioning, graph["141"].inputs.positive);
+  for (const node of Object.values(built)) {
+    for (const value of Object.values((node as { inputs?: Record<string, unknown> }).inputs ?? {})) {
+      assert.ok(!(Array.isArray(value) && (value[0] === "141" || value[0] === "140")));
+    }
+  }
+});

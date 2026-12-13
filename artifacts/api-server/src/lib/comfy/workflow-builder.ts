@@ -39,6 +39,30 @@ function removeUnusedImageNodes(
   }
 }
 
+// MiniMaxH3AddGuide outputs (positive, latent) and fails at run time when its
+// image/audio anchor is missing. When the optional first-frame image was
+// removed above, route its consumers back to the unguided inputs instead.
+const guidePassThroughInputs = ["positive", "latent"];
+
+function bypassUnanchoredGuides(workflow: Record<string, WorkflowNode>): void {
+  for (const [guideId, guide] of Object.entries(workflow)) {
+    if (guide.class_type !== "MiniMaxH3AddGuide" || !guide.inputs) continue;
+    if (guide.inputs.image !== undefined || guide.inputs.audio !== undefined) continue;
+    for (const node of Object.values(workflow)) {
+      if (!node.inputs) continue;
+      for (const [inputName, value] of Object.entries(node.inputs)) {
+        if (!isNodeLink(value, guideId)) continue;
+        const source = guide.inputs[guidePassThroughInputs[Number((value as unknown[])[1])] ?? ""];
+        if (source === undefined) {
+          throw new Error(`MiniMaxH3AddGuide node ${guideId} has no anchor and its output cannot be bypassed`);
+        }
+        node.inputs[inputName] = source;
+      }
+    }
+    delete workflow[guideId];
+  }
+}
+
 export function buildWorkflow(
   masterWorkflow: Record<string, unknown>,
   mappings: ParameterMappings,
@@ -47,6 +71,7 @@ export function buildWorkflow(
   const { workflow } = parseApiWorkflow(masterWorkflow);
   const clone = structuredClone(workflow) as Record<string, WorkflowNode>;
   removeUnusedImageNodes(clone, mappings, parameters);
+  bypassUnanchoredGuides(clone);
   for (const [field, value] of Object.entries(parameters)) {
     if (value === undefined) continue;
     const mapping = mappings[field];
