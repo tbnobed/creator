@@ -281,6 +281,11 @@ async function seedWorkflowDefinitions(): Promise<void> {
 
   // MiniMax H3 is the only seeded local video model. Wan 2.2 and LTX 2.5 are
   // no longer inserted; earlier installs keep their rows inactive for history.
+  const retiredFamilies = new Map([["wan22-t2v", "Wan 2.2 TI2V 5B"], ["wan22-i2v", "Wan 2.2 TI2V 5B"], ["ltx25-t2v", "LTX 2.5"]]);
+  const retired = existing.filter((workflow) => workflow.active
+    && retiredFamilies.get(workflow.generationMode) === workflow.modelFamily);
+  await Promise.all(retired.map((workflow) => db.update(workflowTemplatesTable)
+    .set({ active: false }).where(eq(workflowTemplatesTable.id, workflow.id))));
   for (const workflow of existing) {
     const repaired = upgradeLegacyLtxFps(workflow);
     if (repaired) {
