@@ -5456,6 +5456,77 @@ export const useCancelGeneration = <TError = ErrorType<unknown>,
       return useMutation(getCancelGenerationMutationOptions(options));
     }
 
+export const getRetryGenerationUrl = (id: string,) => {
+
+
+
+
+  return `/api/generations/${id}/retry`
+}
+
+/**
+ * @summary Resubmit a failed or cancelled local GPU generation with the same settings
+ */
+export const retryGeneration = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<GenerationJob> => {
+
+  return customFetch<GenerationJob>(getRetryGenerationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryGenerationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryGeneration>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryGeneration>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['retryGeneration'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryGeneration>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  retryGeneration(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryGenerationMutationResult = NonNullable<Awaited<ReturnType<typeof retryGeneration>>>
+
+    export type RetryGenerationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Resubmit a failed or cancelled local GPU generation with the same settings
+ */
+export const useRetryGeneration = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryGeneration>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retryGeneration>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRetryGenerationMutationOptions(options));
+    }
+
 export const getListReferenceVideosUrl = () => {
 
 

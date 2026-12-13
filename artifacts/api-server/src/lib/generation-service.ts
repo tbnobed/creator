@@ -340,6 +340,7 @@ function composerRestoreMetadata(input: GenerationRequest): Record<string, unkno
       requestedWidth: input.width,
       requestedHeight: input.height,
       requestedDurationSeconds: input.seedanceTask === "editing" ? null : input.durationSeconds,
+      seedMode: input.seedMode,
     },
   };
 }

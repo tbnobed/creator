@@ -1352,6 +1352,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GenerationJob"
+  /generations/{id}/retry:
+    post:
+      operationId: retryGeneration
+      tags: [generations]
+      summary: Resubmit a failed or cancelled local GPU generation with the same settings
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "201":
+          description: New generation job created from the original settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerationJob"
   /reference-videos:
     get:
       operationId: listReferenceVideos

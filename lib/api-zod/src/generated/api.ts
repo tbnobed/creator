@@ -2456,6 +2456,74 @@ export const CancelGenerationResponse = zod.object({
 
 
 /**
+ * @summary Resubmit a failed or cancelled local GPU generation with the same settings
+ */
+export const RetryGenerationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RetryGenerationResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "status": zod.enum(['DRAFT', 'UPLOADING', 'QUEUED', 'RUNNING', 'DOWNLOADING', 'COMPLETED', 'FAILED', 'CANCELLED']),
+  "provider": zod.enum(['COMFYUI', 'FAL']),
+  "providerModelId": zod.string().nullable(),
+  "providerRequestId": zod.string().nullable(),
+  "providerTaskMetadata": zod.record(zod.string(), zod.unknown()),
+  "voiceCloningEnabled": zod.boolean(),
+  "prompt": zod.string(),
+  "dialogue": zod.string(),
+  "negativePrompt": zod.string().nullable(),
+  "cameraInstructions": zod.string(),
+  "motionInstructions": zod.string(),
+  "characterIds": zod.array(zod.string()),
+  "settingId": zod.string().nullable(),
+  "referenceVideoKey": zod.string().nullable(),
+  "aspectRatio": zod.string().nullish(),
+  "outputResolution": zod.string().nullish(),
+  "outputFormat": zod.string().nullish(),
+  "seedanceTask": zod.string().nullish(),
+  "startFrameKey": zod.string().nullish(),
+  "endFrameKey": zod.string().nullish(),
+  "referenceImageKeys": zod.array(zod.string()).optional(),
+  "klingElements": zod.array(zod.object({
+  "frontalImageKey": zod.string(),
+  "referenceImageKeys": zod.array(zod.string())
+})).optional(),
+  "klingCfgScale": zod.number().nullish(),
+  "referenceVideoKeys": zod.array(zod.string()).optional(),
+  "referenceAudioKeys": zod.array(zod.string()).optional(),
+  "compiledPrompt": zod.string(),
+  "generationMode": zod.string(),
+  "qualityPreset": zod.string(),
+  "width": zod.number(),
+  "height": zod.number(),
+  "requestedWidth": zod.number(),
+  "requestedHeight": zod.number(),
+  "requestedDurationSeconds": zod.number().nullable().describe('Creator-selected duration when meaningful; null for provider-selected auto-duration tasks such as Seedance 2.5 editing.'),
+  "fps": zod.number(),
+  "durationSeconds": zod.number(),
+  "seed": zod.number().nullish(),
+  "progress": zod.number().nullable(),
+  "currentNode": zod.string().nullable(),
+  "serverName": zod.string().nullable(),
+  "workflowName": zod.string().nullable(),
+  "longFormProjectId": zod.string().nullable(),
+  "longFormShotId": zod.string().nullable(),
+  "longFormProjectTitle": zod.string().nullable(),
+  "longFormSceneNumber": zod.number().nullable(),
+  "longFormShotNumber": zod.number().nullable(),
+  "comfyPromptId": zod.string().nullish(),
+  "outputUrl": zod.string().nullish(),
+  "outputMimeType": zod.string().nullish().describe('Stored output MIME; video\/quicktime for MOV exports.'),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "queuedAt": zod.string().nullish(),
+  "completedAt": zod.string().nullish()
+})
+
+
+/**
  * @summary List previously uploaded reference videos
  */
 export const ListReferenceVideosResponse = zod.object({

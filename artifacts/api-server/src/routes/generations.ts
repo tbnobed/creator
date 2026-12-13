@@ -8,6 +8,7 @@ import {
   GetGenerationResponse,
   ListGenerationsResponse,
   ListGenerationsQueryParams,
+  RetryGenerationResponse,
   QuoteVideoUpscaleBody,
   QuoteVideoUpscaleResponse,
   SubmitVideoUpscaleBody,
@@ -374,6 +375,75 @@ router.delete("/generations/:id", async (req, res): Promise<void> => {
     }
   }
   res.sendStatus(204);
+});
+
+// Retry resubmits a failed/cancelled local render with its saved settings.
+// Cloud jobs are excluded because a retry would be a new paid request; those
+// go through Edit & Regenerate and its explicit cost confirmation.
+router.post("/generations/:id/retry", async (req, res): Promise<void> => {
+  const params = GetGenerationParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+  const tenant = req.context!.tenant!;
+  const [job] = await db.select().from(generationJobsTable).where(and(
+    eq(generationJobsTable.id, params.data.id),
+    visibleToTenant(tenant.id),
+  ));
+  if (!job) { res.status(404).json({ error: "Generation not found" }); return; }
+  if (job.status !== "FAILED" && job.status !== "CANCELLED") {
+    res.status(409).json({ error: "Only failed or cancelled generations can be retried." }); return;
+  }
+  const metadata = job.providerTaskMetadata;
+  if (job.provider === "FAL") {
+    res.status(409).json({ error: "Cloud renders are paid; use Edit & Regenerate to confirm the cost again." }); return;
+  }
+  if (job.longFormShotId || metadata.operation || metadata.videoReplacement) {
+    res.status(409).json({ error: "This render belongs to another workflow; retry it from where it was created." }); return;
+  }
+  const context = restoreContextFromMetadata(job, tenant.isDefault);
+  const [characterRows, settingRows] = await Promise.all([
+    db.select({ characterId: generationCharactersTable.characterId }).from(generationCharactersTable)
+      .where(eq(generationCharactersTable.generationJobId, job.id)).orderBy(generationCharactersTable.sortOrder),
+    db.select({ settingId: generationSettingsTable.settingId }).from(generationSettingsTable)
+      .where(eq(generationSettingsTable.generationJobId, job.id)).limit(1),
+  ]);
+  const composer = (metadata.composerRequest && typeof metadata.composerRequest === "object"
+    ? metadata.composerRequest : {}) as Record<string, unknown>;
+  const fixedSeed = composer.seedMode === "FIXED" && job.seed != null;
+  try {
+    const retried = await createAndSubmitGeneration({
+      tenantId: tenant.id,
+      createdByUserId: req.context!.user.id,
+      provider: "COMFYUI",
+      voiceCloningEnabled: job.voiceCloningEnabled,
+      speakerCharacterId: job.voiceCloningEnabled ? job.voiceCharacterId ?? undefined : undefined,
+      characterIds: characterRows.length ? characterRows.map((row) => row.characterId) : context.characterIds,
+      settingId: settingRows[0]?.settingId ?? context.settingId ?? undefined,
+      prompt: job.prompt,
+      negativePrompt: job.negativePrompt ?? undefined,
+      dialogue: job.dialogue ?? undefined,
+      cameraInstructions: context.cameraInstructions,
+      motionInstructions: context.motionInstructions,
+      generationMode: job.generationMode,
+      durationSeconds: context.requestedDurationSeconds ?? job.durationSeconds,
+      fps: job.fps,
+      width: context.requestedWidth,
+      height: context.requestedHeight,
+      qualityPreset: job.qualityPreset,
+      seedMode: fixedSeed ? "FIXED" : "RANDOM",
+      seed: fixedSeed ? job.seed : null,
+      referenceVideoKey: context.referenceVideoKey ?? undefined,
+      referenceImageKeys: context.referenceImageKeys.length ? context.referenceImageKeys : undefined,
+      mandatoryReferenceImageCount: context.referenceImageKeys.length || undefined,
+      startFrameKey: context.startFrameKey ?? undefined,
+    });
+    res.status(201).json(RetryGenerationResponse.parse(await present(retried, tenant.isDefault)));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Generation could not be resubmitted";
+    const status = error instanceof ResourceNotFoundError
+      ? 404
+      : message.startsWith("No healthy") || message.startsWith("No active") ? 409 : 400;
+    res.status(status).json({ error: message });
+  }
 });
 
 router.post("/generations/:id/cancel", async (req, res): Promise<void> => {

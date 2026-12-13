@@ -1,5 +1,6 @@
 import * as React from "react";
-import { type GenerationJob, useCancelGeneration } from "@workspace/api-client-react";
+import { type GenerationJob, getListGenerationsQueryKey, useCancelGeneration, useRetryGeneration } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useUndoableVideoDelete } from "@/components/video-studio/UndoableDelete";
 import { generationEditDestination } from "@/lib/generation-edit";
 import { GenerationDetails, GenerationPlayer, GenerationPrompt } from "./GenerationMedia";
@@ -19,6 +20,7 @@ import {
   Download,
   ExternalLink,
   Pencil,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { useLocation, Link } from "wouter";
@@ -41,6 +43,8 @@ export function VideoGenerationViewer({
   const [, setLocation] = useLocation();
   const undoableDelete = useUndoableVideoDelete();
   const cancel = useCancelGeneration();
+  const retry = useRetryGeneration();
+  const queryClient = useQueryClient();
   const selectedIndex = jobs.findIndex((job) => job.id === selectedJobId);
   const job = selectedIndex >= 0 ? jobs[selectedIndex] : null;
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
@@ -57,6 +61,7 @@ export function VideoGenerationViewer({
 
   React.useEffect(() => {
     cancel.reset();
+    retry.reset();
     setDeleteError(null);
     setConfirmDelete(false);
   }, [selectedJobId]);
@@ -83,6 +88,20 @@ export function VideoGenerationViewer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [hasNext, hasPrevious, job, selectRelative]);
 
+
+  // Local renders only: a Cloud retry would be a new paid request and needs Edit & Regenerate's confirmation.
+  const canRetry = Boolean(job && (job.status === "FAILED" || job.status === "CANCELLED")
+    && job.provider !== "FAL" && editDestination?.kind === "composer" && !isTopazVideo(job));
+  const retryCurrentGeneration = async () => {
+    if (!job || !canRetry || retry.isPending) return;
+    try {
+      const created = await retry.mutateAsync({ id: job.id });
+      await queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey().slice(0, 1) });
+      onSelectJob(created.id);
+    } catch {
+      // The error is rendered from retry.error below.
+    }
+  };
 
   const deleteCurrentGeneration = async () => {
     // Active jobs stay guarded here and server-side (409); finished jobs soft-delete with undo.
@@ -123,10 +142,25 @@ export function VideoGenerationViewer({
                     <Badge variant={job.status === "FAILED" ? "destructive" : "secondary"} className="mb-3">
                       {job.status}
                     </Badge>
-                    {job.status === "FAILED" ? (
-                      <p className="break-words text-sm text-destructive" role="alert" data-testid="text-generation-error">
-                        {sanitizeProviderMessage(job.errorMessage, "Generation failed without an error message.")}
-                      </p>
+                    {job.status === "FAILED" || job.status === "CANCELLED" ? (
+                      <div className="space-y-3">
+                        {job.status === "FAILED" && (
+                          <p className="break-words text-sm text-destructive" role="alert" data-testid="text-generation-error">
+                            {sanitizeProviderMessage(job.errorMessage, "Generation failed without an error message.")}
+                          </p>
+                        )}
+                        {canRetry && (
+                          <Button onClick={() => void retryCurrentGeneration()} disabled={retry.isPending} data-testid="button-retry-generation">
+                            <RotateCcw className="size-4" />
+                            {retry.isPending ? "Retrying…" : "Retry with same settings"}
+                          </Button>
+                        )}
+                        {retry.isError && (
+                          <p className="text-xs text-destructive" role="alert" data-testid="text-retry-error">
+                            {sanitizeProviderMessage(retry.error instanceof Error ? retry.error.message : null, "Could not retry this render.")}
+                          </p>
+                        )}
+                      </div>
                     ) : (
                       <div className="space-y-2 text-sm text-muted-foreground" role="status">
                         <p>{job.status === "QUEUED" ? "This generation is waiting in the queue." : `This generation is ${job.status.toLowerCase()}.`}</p>
