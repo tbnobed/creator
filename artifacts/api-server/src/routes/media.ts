@@ -5,6 +5,9 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { mediaStorage } from "../lib/storage-service";
 
 const router: IRouter = Router();
+// Every media key is a write-once random UUID, so a cached copy can never go stale.
+// "private" keeps tenant media out of shared proxies.
+const IMMUTABLE_MEDIA_CACHE = "private, max-age=31536000, immutable";
 const canonicalMediaKey = /^(?:tenants\/[0-9a-f-]{36}\/)?(?:(?:characters|settings|image-studio|long-form-continuity)\/[a-z0-9_-]+\.(?:jpe?g|png|webp)|generation-references\/[a-z0-9_-]+\.(?:jpe?g|png|webp|mp4|mov|mp3|wav)|voices\/[a-z0-9_-]+\.wav|(?:reference-videos|generations)\/[a-z0-9_-]+\.(?:mp4|mov|webm))$/i;
 
 function authorizedMediaKey(req: Request, raw: string): boolean {
@@ -60,7 +63,7 @@ async function serveMedia(req: Request, res: Response): Promise<void> {
 
     const headers: Record<string, string> = {
       "accept-ranges": "bytes",
-      "cache-control": "private, no-store",
+      "cache-control": IMMUTABLE_MEDIA_CACHE,
       "content-length": String(fileInfo.size),
       "content-type": contentType(raw),
     };
@@ -128,7 +131,7 @@ async function serveVideoPreview(req: Request, res: Response): Promise<void> {
     res.status(400).json({ error: "Media key is required" });
     return;
   }
-  if (!authorizedMediaKey(req, raw) || !/(?:^|\/)(?:generations|reference-videos)\//.test(raw)) {
+  if (!authorizedMediaKey(req, raw) || /(?:^|\/)voices\/|\.(?:mp3|wav)$/i.test(raw)) {
     res.status(404).json({ error: "Video preview is not available" });
     return;
   }
@@ -137,7 +140,7 @@ async function serveVideoPreview(req: Request, res: Response): Promise<void> {
     const filePath = await mediaStorage.videoPreviewPath(raw, req.context!.tenant!.id);
     const fileInfo = await stat(filePath);
     res.set({
-      "cache-control": "private, no-store",
+      "cache-control": IMMUTABLE_MEDIA_CACHE,
       "content-length": String(fileInfo.size),
       "content-type": "image/jpeg",
     });

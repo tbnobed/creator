@@ -60,7 +60,7 @@ export function ReferenceLibraryPicker({ kind, role, label, disabled, onImported
                   const src = item.previewUrl || item.mediaUrl;
                   return <button key={key} type="button" disabled={Boolean(importing)} onClick={() => void choose(item)} className="relative overflow-hidden rounded-md border border-[#594353] bg-[#342833] text-left hover:border-[#ee87b4] disabled:opacity-60" data-testid={`button-pick-reference-${item.sourceId}`}>
                     <div className="flex aspect-video items-center justify-center bg-[#1c171d]">
-                      {item.kind === "image" && src ? <img src={src} alt="" className="size-full object-cover" /> : item.kind === "video" ? <VideoThumbnail previewUrl={item.previewUrl} mediaUrl={item.mediaUrl} /> : <FileAudio className="size-6 text-[#eaa2c4]" />}
+                      {item.kind === "image" && src ? <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : item.kind === "video" ? <VideoThumbnail previewUrl={item.previewUrl} mediaUrl={item.mediaUrl} /> : <FileAudio className="size-6 text-[#eaa2c4]" />}
                     </div>
                     <div className="p-2"><p className="truncate text-[11px]">{item.name}</p><p className="text-[10px] text-[#a99ba8]">{sourceLabel[item.sourceType]}</p></div>
                     {importing === key && <div className="absolute inset-0 flex items-center justify-center bg-black/50"><Loader2 className="size-5 animate-spin" /></div>}

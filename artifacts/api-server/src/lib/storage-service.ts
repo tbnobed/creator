@@ -404,9 +404,10 @@ export class LocalMediaStorage {
   }
 
   async videoPreviewPath(key: string, tenantId: string): Promise<string> {
-    if (key.includes("\\") || !/^(?:tenants\/[0-9a-f-]{36}\/)?(generations|reference-videos)\/[a-z0-9/_-]+\.(mp4|mov|webm)$/i.test(key)) {
-      throw new Error("Invalid video preview key");
+    if (key.includes("\\") || !/^(?:tenants\/[0-9a-f-]{36}\/)?(?:(generations|reference-videos)\/[a-z0-9/_-]+\.(mp4|mov|webm)|(characters|settings|image-studio|long-form-continuity|generation-references)\/[a-z0-9_-]+\.(jpe?g|png|webp))$/i.test(key)) {
+      throw new Error("Invalid media preview key");
     }
+    const isImage = /\.(jpe?g|png|webp)$/i.test(key);
     const source = resolveKey(key);
     await stat(source);
 
@@ -431,7 +432,7 @@ export class LocalMediaStorage {
         await new Promise<void>((resolve, reject) => {
           const process = spawn("ffmpeg", [
             "-v", "error",
-            "-ss", "0.1",
+            ...(isImage ? [] : ["-ss", "0.1"]),
             "-i", source,
             "-frames:v", "1",
             "-vf", "scale=640:-2:force_original_aspect_ratio=decrease",

@@ -40,8 +40,8 @@ function entry(sourceType: SourceType, sourceId: string, name: string, key: stri
   if (!kind) throw new ReferenceLibraryError("Unsupported library media type", 415);
   return {
     sourceType, sourceId, name, kind, mimeType,
-    mediaUrl: `/api/media/${key}`, previewUrl: kind === "video" && /\.(mp4|webm)$/i.test(key)
-      ? `/api/media-preview/${key}` : kind === "image" ? `/api/media/${key}` : null,
+    mediaUrl: `/api/media/${key}`, previewUrl: kind === "image" || (kind === "video" && /\.(mp4|webm)$/i.test(key))
+      ? `/api/media-preview/${key}` : null,
     createdAt: date.toISOString(),
   };
 }
