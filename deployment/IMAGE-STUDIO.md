@@ -31,6 +31,8 @@ The adapter's model-file checks are the source of truth for supported filenames.
 
 ### Reproducible worker installation
 
+Step-by-step operator handoff, including Ming-Image-0.2-Design: `deployment/IMAGE-MODELS-HANDOFF.md`.
+
 SSH connection details are recorded under **GPU worker access** in `replit.md`.
 Copy `scripts/provision-image-studio-models.py` to the worker, then run it as
 the owner of the model directory:
