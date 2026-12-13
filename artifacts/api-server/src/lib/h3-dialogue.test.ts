@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { h3DialogueTurns } from "./h3-dialogue";
+import { h3DialogueTurns, separateSoundCues } from "./h3-dialogue";
 import { compileMiniMaxH3PromptForTest, type GenerationRequest } from "./generation-service";
 import { productionExposureForShot, productionExposureLock } from "./production-exposure";
 
@@ -87,4 +87,16 @@ test("legacy inline turns are separated and narrator labels remain non-spoken me
   });
   assert.match(prompt, /off-screen narrator \(S0\).*<d>\[English\] The bakery closes tonight.<\/d>/);
   assert.doesNotMatch(prompt, /<d>[^<]*NARRATOR:/);
+});
+
+test("SFX and music cues are sound design, not unassigned speakers", () => {
+  assert.deepEqual(separateSoundCues("SFX: Thunder rolls.\nNORA: You're late.\n(MUSIC): low strings"), {
+    speech: "NORA: You're late.", soundCues: ["Thunder rolls.", "low strings"],
+  });
+  const prompt = compileMiniMaxH3PromptForTest(cast, undefined, { ...input, dialogue: "SFX: Thunder rolls.\nNORA: You're late." });
+  assert.match(prompt, /overall_soundscape:\n[^\n]*Thunder rolls\./);
+  assert.doesNotMatch(prompt, /<d>[^<]*Thunder/);
+  const cueOnly = compileMiniMaxH3PromptForTest(cast, undefined, { ...input, dialogue: "SFX: A heavy stone grinds open." });
+  assert.doesNotMatch(cueOnly, /exact_dialogue|<d>/);
+  assert.match(cueOnly, /A heavy stone grinds open\./);
 });

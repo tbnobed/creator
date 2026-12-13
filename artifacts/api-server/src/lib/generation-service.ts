@@ -18,7 +18,7 @@ import {
   type GenerationJob,
 } from "@workspace/db";
 import { logger } from "./logger";
-import { h3DialogueTurns } from "./h3-dialogue";
+import { h3DialogueTurns, separateSoundCues } from "./h3-dialogue";
 import { attachFalVideoReferences } from "./fal/client";
 import { comfyServerLockKey, getAssignableWorker, liveWorker, liveWorkerById } from "./worker-lifecycle";
 import { ComfyUIClient, isTransientComfyUIRequestError } from "./comfy/client";
@@ -632,7 +632,8 @@ function compileMiniMaxH3StandardPrompt(
   input: GenerationRequest,
 ): string {
   const settingSubjectNumber = setting ? characters.length + 1 : null;
-  const dialogue = input.dialogue?.trim();
+  const { speech, soundCues } = separateSoundCues(input.dialogue ?? "");
+  const dialogue = speech || undefined;
   const dialogueTurns = dialogue ? h3DialogueTurns(dialogue, characters.map(c => c.name)) : null;
   const shotPrompt = shotPromptOnly(input.prompt);
   // A single-video creator deliberately selected these assets. Long-form
@@ -699,13 +700,15 @@ function compileMiniMaxH3StandardPrompt(
     input.motionInstructions && !hasAuthoredMotion ? `Motion: ${compactPromptText(input.motionInstructions)}` : "",
   ].filter(Boolean).join(" ");
   const promptAudio = extractPromptAudio(shotPrompt);
-  const soundscape = input.audioInstructions?.trim()
+  const cueSoundscape = soundCues.length ? ` ${soundCues.map((cue) => ensureSentenceEnding(compactPromptText(cue))).join(" ")}` : "";
+  const baseSoundscape = input.audioInstructions?.trim()
     ? compactPromptText(input.audioInstructions)
     : promptAudio.soundscape
       ? `${ensureSentenceEnding(promptAudio.soundscape)}${dialogue ? " The spoken dialogue remains clear and intelligible." : ""}`
       : dialogue
         ? "Natural room tone and subtle sounds from the visible action; the spoken dialogue remains clear and intelligible."
         : "Natural ambient sound and subtle sounds from the visible action.";
+  const soundscape = `${baseSoundscape}${cueSoundscape}`;
   const music = promptAudio.music ?? "N/A";
   const summarySubjects = [
     ...referencedCharacters.map((character) => `<Subject ${characters.indexOf(character) + 1}>`),
@@ -740,7 +743,7 @@ function compileMiniMaxH3ReferenceVideoPrompt(
     throw new Error("Reference-video prompt compilation requires an uploaded reference video");
   }
   const settingSubjectNumber = setting ? characters.length + 1 : null;
-  const dialogue = input.voiceCloningEnabled ? input.dialogue?.trim() : undefined;
+  const dialogue = input.voiceCloningEnabled ? separateSoundCues(input.dialogue ?? "").speech || undefined : undefined;
   const replacesReferenceAudio = Boolean(input.referenceVideoKey && dialogue);
   const reusesReferenceAudio = Boolean(input.referenceVideoKey && !replacesReferenceAudio);
   const shotPrompt = shotPromptOnly(input.prompt);

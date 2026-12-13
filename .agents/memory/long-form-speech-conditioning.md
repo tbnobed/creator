@@ -20,3 +20,4 @@ Use one minutes-and-seconds target control for summaries, not fixed Test/Short/E
 **Why:** The user repeatedly rejected preset durations and the extra controls added around them.
 
 **How to apply:** Support sub-minute targets and retain authored script timings rather than forcing scripts to match a summary target.
+**Sound cues in dialogue:** screenplay lines labelled SFX/MUSIC/AMBIENCE/FOLEY etc. are sound design, not speakers. Strip them from spoken turns and add them to the soundscape. **Why:** an "SFX:" line failed a long-form shot as an unassigned speaker.

@@ -41,3 +41,21 @@ export function h3DialogueTurns(dialogue: string, names: string[]): H3DialogueTu
   return labeled ? turns.filter(t => t.text.trim()) : null;
 }
 
+
+// Screenplay audio cues ("SFX: thunder", "MUSIC: low strings") describe sound,
+// not a speaker. They must never be voiced or treated as unassigned characters.
+const soundCueLabel = /^\s*\(?\s*(?:sfx|s\.f\.x\.?|fx|sound(?:\s*(?:fx|effects?))?|sound\s*design|ambien(?:ce|t)|atmos(?:phere)?|music|score|bgm|foley|audio)\s*\)?\s*:\s*(.*)$/i;
+
+export function separateSoundCues(dialogue: string): { speech: string; soundCues: string[] } {
+  const soundCues: string[] = [];
+  const speech: string[] = [];
+  for (const line of dialogue.replace(/\r\n?/g, "\n").split("\n")) {
+    const cue = line.match(soundCueLabel);
+    if (cue) {
+      if (cue[1].trim()) soundCues.push(cue[1].trim());
+    } else {
+      speech.push(line);
+    }
+  }
+  return { speech: speech.join("\n").trim(), soundCues };
+}
