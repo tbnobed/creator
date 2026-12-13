@@ -35,13 +35,8 @@ Optional, not loaded by the current OBTV Blackwell graphs:
 
 ## 3. Where to get them
 
-**Preferred: copy from the existing working 5090 server.** It has run these workflows.
-- Source: `obtv-llm3`, `192.168.201.221:22`, directory `/srv/comfyui/models`
-  (also mirrored on `obtv-llm-2` at `/opt/comfyui/obtv-idle/app/models`).
-- Use the `GPU_DUAL_5090_SSH_USERNAME` / `GPU_DUAL_5090_SSH_PASSWORD` login. Read only;
-  do not restart or modify services on the source.
+Download every file from Hugging Face. Do not copy models from any existing server.
 
-**Download sources (Hugging Face):**
 - Official Comfy-Org repo, `https://huggingface.co/Comfy-Org/MiniMax-H3`:
   - `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`
   - `vae/minimax_h3_video_vae_fp16.safetensors`
@@ -53,8 +48,8 @@ Optional, not loaded by the current OBTV Blackwell graphs:
   `naiwen888/MiniMax-H3-NVFP4`; all four publish identical checksums):
   - `https://huggingface.co/vonkaiser/MiniMax-H3-NVFP4/resolve/main/minimax_h3_ref2va_pruned_nvfp4.safetensors`
   - `https://huggingface.co/vonkaiser/MiniMax-H3-NVFP4/resolve/main/minimax_h3_fl2va_pruned_nvfp4.safetensors`
-  These mirrors are unofficial. Before using a download, run `sha256sum` on the existing
-  server's copy and confirm that it matches. If the checksums differ, copy from the server.
+  These mirrors are unofficial. After downloading, run `sha256sum` and confirm it matches the
+  table. If it differs, delete the file and download it from one of the other listed mirrors.
 - Use `HF_TOKEN` from secrets if a download needs authentication. Never write it into files,
   commands, or logs.
 
