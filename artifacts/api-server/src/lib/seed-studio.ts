@@ -21,18 +21,6 @@ import {
   r2vMappings,
   r2vVideoMappings,
 } from "./seed-data/minimax-h3-r2v";
-import {
-  createWan22I2vWorkflow,
-  createWan22T2vWorkflow,
-  wan22I2vMappings,
-  wan22Seeds,
-  wan22T2vMappings,
-} from "./seed-data/wan-22";
-import {
-  createLtx25T2vWorkflow,
-  ltx25T2vMappings,
-  ltx25T2vSeed,
-} from "./seed-data/ltx-25";
 
 let seeded = false;
 
@@ -291,28 +279,8 @@ async function seedWorkflowDefinitions(): Promise<void> {
     }).where(eq(workflowTemplatesTable.id, workflow.id))
   )));
 
-  const externalVariants = [
-    {
-      ...wan22Seeds.t2v,
-      modelFamily: "Wan 2.2 TI2V 5B",
-      tags: wan22Seeds.tags,
-      createWorkflow: createWan22T2vWorkflow,
-      mappings: wan22T2vMappings,
-    },
-    {
-      ...wan22Seeds.i2v,
-      modelFamily: "Wan 2.2 TI2V 5B",
-      tags: wan22Seeds.tags,
-      createWorkflow: createWan22I2vWorkflow,
-      mappings: wan22I2vMappings,
-    },
-    {
-      ...ltx25T2vSeed,
-      modelFamily: "LTX 2.5",
-      createWorkflow: createLtx25T2vWorkflow,
-      mappings: ltx25T2vMappings,
-    },
-  ];
+  // MiniMax H3 is the only seeded local video model. Wan 2.2 and LTX 2.5 are
+  // no longer inserted; earlier installs keep their rows inactive for history.
   for (const workflow of existing) {
     const repaired = upgradeLegacyLtxFps(workflow);
     if (repaired) {
@@ -322,24 +290,6 @@ async function seedWorkflowDefinitions(): Promise<void> {
       }).where(eq(workflowTemplatesTable.id, workflow.id));
     }
   }
-  const missingExternalVariants = externalVariants
-    .filter((variant) => !existingNames.has(variant.name))
-    .map((variant) => ({
-      name: variant.name,
-      description: variant.description,
-      generationMode: variant.generationMode,
-      modelFamily: variant.modelFamily,
-      apiWorkflow: variant.createWorkflow(),
-      compatibleServerTags: [...variant.tags],
-      active: false,
-      mappings: variant.mappings,
-      expectedInputs: Object.keys(variant.mappings),
-      expectedOutputs: ["video"],
-    }));
-  if (missingExternalVariants.length > 0) {
-    await db.insert(workflowTemplatesTable).values(missingExternalVariants);
-  }
-
   const staleVideoWorkflowRecords = existing.flatMap((workflow) => {
     const variant = videoVariants.find((candidate) => candidate.name === workflow.name);
     const apiWorkflow = workflow.apiWorkflow as Record<string, { class_type?: unknown; inputs?: Record<string, unknown> }> | null;
