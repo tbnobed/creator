@@ -35,7 +35,11 @@ interface ImageGalleryProps {
   onReuseJob: (job: ImageJob, assets: ImageAsset[]) => void;
   onUpload: () => void;
   uploadedAssetId?: string;
+  tab: "assets" | "jobs";
 }
+
+// Gallery tiles use the server's small cached preview instead of the full original.
+const previewSrc = (url: string) => url.replace("/api/media/", "/api/media-preview/");
 
 export function ImageGallery({
   activeAssetId,
@@ -46,8 +50,8 @@ export function ImageGallery({
   onReuseJob,
   onUpload,
   uploadedAssetId,
+  tab,
 }: ImageGalleryProps) {
-  const [tab, setTab] = useState<"assets" | "jobs">("assets");
   const [search, setSearch] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [collection, setCollection] = useState("all");
@@ -65,7 +69,6 @@ export function ImageGallery({
   const jobs = jobsData?.jobs || [];
   useEffect(() => {
     if (!uploadedAssetId) return;
-    setTab("assets");
     setSearch("");
     setFavoritesOnly(false);
     setCollection("all");
@@ -74,15 +77,7 @@ export function ImageGallery({
   return (
     <div className="flex h-full w-full flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-3 py-2">
-        <div className="flex gap-4">
-          <button className={`border-b-2 pb-1 text-sm font-medium ${tab === "assets" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`} onClick={() => setTab("assets")}>
-            Gallery
-          </button>
-          <button className={`border-b-2 pb-1 text-sm font-medium ${tab === "jobs" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`} onClick={() => setTab("jobs")}>
-            Queue & history
-            {jobs.some((job) => job.status === "QUEUED" || job.status === "RUNNING") && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />}
-          </button>
-        </div>
+        <h2 className="text-sm font-semibold">{tab === "assets" ? `${assets.length} image${assets.length === 1 ? "" : "s"}` : `${jobs.length} job${jobs.length === 1 ? "" : "s"}`}</h2>
         {tab === "assets" && (
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
             <div className="relative hidden min-w-32 max-w-56 flex-1 sm:block">
@@ -110,9 +105,9 @@ export function ImageGallery({
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 custom-scrollbar">
         {tab === "assets" && (
-          <div className="flex h-full items-center gap-3 overflow-x-auto pb-1">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
             {assetsLoading ? (
               <GalleryMessage><Loader2 className="h-6 w-6 animate-spin" />Loading…</GalleryMessage>
             ) : assets.length === 0 ? (
@@ -123,13 +118,12 @@ export function ImageGallery({
               return (
                 <div
                   key={asset.id}
-                  className={`group relative h-40 flex-shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+                  className={`group relative aspect-square overflow-hidden rounded-lg border-2 bg-black/40 transition-all ${
                     activeAssetId === asset.id ? "border-primary shadow-[0_0_15px_rgba(255,31,98,0.2)]" : "border-transparent hover:border-white/20"
                   }`}
-                  style={{ aspectRatio: `${asset.width}/${asset.height}` }}
                 >
                   <button type="button" aria-label={`Select ${asset.name}`} onClick={() => onSelect(asset)} className="h-full w-full">
-                    <img src={asset.url} alt={asset.name} className="h-full w-full object-cover" />
+                    <img src={previewSrc(asset.url)} alt={asset.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 p-2 pt-6 text-left">
                       <p className="truncate text-[10px] font-medium text-white">{asset.name || "Untitled"}</p>
                       {asset.collection && <p className="truncate text-[9px] text-white/60">{asset.collection}</p>}
@@ -158,7 +152,7 @@ export function ImageGallery({
         )}
 
         {tab === "jobs" && (
-          <div className="flex h-full items-center gap-3 overflow-x-auto">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {jobsLoading ? (
               <GalleryMessage><Loader2 className="h-6 w-6 animate-spin" />Loading queue…</GalleryMessage>
             ) : jobs.length === 0 ? (
@@ -180,7 +174,7 @@ export function ImageGallery({
 }
 
 function GalleryMessage({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full w-full items-center justify-center gap-2 text-sm text-muted-foreground">{children}</div>;
+  return <div className="col-span-full flex min-h-48 w-full items-center justify-center gap-2 text-sm text-muted-foreground">{children}</div>;
 }
 
 function JobCard({
@@ -221,13 +215,13 @@ function JobCard({
 
   return (
     <>
-      <div className="group relative flex h-full w-64 flex-shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card/80">
-        <div className="relative flex flex-1 items-center justify-center bg-black/60">
+      <div className="group relative flex h-80 flex-col overflow-hidden rounded-xl border border-border bg-card/80">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center bg-black/60">
           {job.status === "COMPLETED" && job.assets.length ? (
             <div className="grid h-full w-full grid-cols-2 gap-1 p-1">
               {job.assets.slice(0, 4).map((asset) => (
                 <button key={asset.id} onClick={() => onSelectAsset(asset)} className="overflow-hidden rounded-sm">
-                  <img src={asset.url} alt={asset.name} className="h-full w-full object-cover transition-opacity hover:opacity-80" />
+                  <img src={previewSrc(asset.url)} alt={asset.name} loading="lazy" decoding="async" className="h-full w-full object-cover transition-opacity hover:opacity-80" />
                 </button>
               ))}
             </div>

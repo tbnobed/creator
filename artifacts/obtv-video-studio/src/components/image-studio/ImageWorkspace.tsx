@@ -2,12 +2,17 @@ import { useCallback, useState } from "react";
 import { GenerationPanel } from "./GenerationPanel";
 import { ImageGallery } from "./ImageGallery";
 import { ActiveImagePreview } from "./ActiveImagePreview";
-import { ImageAsset, ImageJob } from "@/hooks/image-studio";
+import { ImageAsset, ImageJob, useGetJobs } from "@/hooks/image-studio";
 import { UploadImageDialog, UploadIntent } from "./UploadImageDialog";
 
 export type WorkspaceMode = "generate" | "edit" | "inpaint" | "outpaint" | "upscale" | "remove-background";
 
+type WorkspaceView = "studio" | "assets" | "jobs";
+
 export function ImageWorkspace() {
+  const [view, setView] = useState<WorkspaceView>("studio");
+  const { data: jobsData } = useGetJobs();
+  const jobsRunning = (jobsData?.jobs || []).some((job) => job.status === "QUEUED" || job.status === "RUNNING");
   const [activeAsset, setActiveAsset] = useState<ImageAsset | null>(null);
   const [mode, setMode] = useState<WorkspaceMode>("generate");
   const [maskAssetId, setMaskAssetId] = useState<string | undefined>();
@@ -30,6 +35,7 @@ export function ImageWorkspace() {
   };
 
   const selectAsset = (asset: ImageAsset) => {
+    setView("studio");
     setActiveAsset(asset);
     setMaskAssetId(undefined);
     setPreparedOutpaintAsset(undefined);
@@ -87,6 +93,7 @@ export function ImageWorkspace() {
     setMaskAssetId(job.maskAssetId || undefined);
     setPreparedOutpaintAsset(job.operation === "outpaint" ? references[0] : undefined);
     setReuseJob({ ...job });
+    setView("studio");
   };
 
   const handleMaxReferences = useCallback((maximum: number) => {
@@ -112,47 +119,59 @@ export function ImageWorkspace() {
         />
       </div>
 
-      {/* Main Area: Preview & Gallery */}
+      {/* Main Area: Studio, Gallery and Queue & history tabs */}
       <div className="relative order-1 flex min-w-0 flex-none flex-col overflow-hidden md:min-h-0 md:flex-1">
-        <div className="flex h-[420px] flex-none flex-col overflow-hidden p-2 md:h-auto md:min-h-0 md:flex-1 md:p-5">
-          {activeAsset && (
-            <button type="button" className="mb-2 self-end rounded-lg border border-primary/40 px-3 py-2 text-sm text-primary"
-              onClick={() => {
-                changeMode("upscale");
-                setReferenceAssets([]);
-                setReuseJob(undefined);
-                setTopazRequest((value) => value + 1);
-              }}>
-              Upscale with Topaz
+        <div role="tablist" aria-label="Image Studio views" className="flex flex-none gap-5 border-b border-border px-3 pt-2 md:px-5">
+          {([["studio", "Studio"], ["assets", "Gallery"], ["jobs", "Queue & history"]] as const).map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)}
+              className={`border-b-2 pb-2 text-sm font-medium ${view === value ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              data-testid={`tab-image-studio-${value}`}>
+              {label}
+              {value === "jobs" && jobsRunning && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />}
             </button>
-          )}
-          <ActiveImagePreview 
-            asset={activeAsset} 
-            onClear={clearAsset}
-            mode={mode}
-            onMaskUpdate={setMaskAssetId}
-            onAssetUpdated={updateActiveAsset}
-            onAssetDeleted={removeDeletedAsset}
-            onOutpaintPrepared={setPreparedOutpaintAsset}
-            onUpload={openUpload}
-          />
+          ))}
         </div>
-        
-        {/* Bottom Gallery */}
-        <div className="h-64 flex-shrink-0 border-t border-border bg-black/40 backdrop-blur-sm">
-          <ImageGallery 
-            activeAssetId={activeAsset?.id} 
-            selectedReferenceIds={referenceAssets.map((asset) => asset.id)}
-            maxReferences={mode === "generate"
-              ? maxReferences
-              : Math.max(0, maxReferences - (activeAsset ? 1 : 0))}
-            onSelect={selectAsset}
-            onToggleReference={toggleReference}
-            onReuseJob={reuseSettings}
-            onUpload={openUpload}
-            uploadedAssetId={uploadedInput?.id}
-          />
-        </div>
+        {view === "studio" ? (
+          <div className="flex h-[420px] flex-none flex-col overflow-hidden p-2 md:h-auto md:min-h-0 md:flex-1 md:p-5">
+            {activeAsset && (
+              <button type="button" className="mb-2 self-end rounded-lg border border-primary/40 px-3 py-2 text-sm text-primary"
+                onClick={() => {
+                  changeMode("upscale");
+                  setReferenceAssets([]);
+                  setReuseJob(undefined);
+                  setTopazRequest((value) => value + 1);
+                }}>
+                Upscale with Topaz
+              </button>
+            )}
+            <ActiveImagePreview 
+              asset={activeAsset} 
+              onClear={clearAsset}
+              mode={mode}
+              onMaskUpdate={setMaskAssetId}
+              onAssetUpdated={updateActiveAsset}
+              onAssetDeleted={removeDeletedAsset}
+              onOutpaintPrepared={setPreparedOutpaintAsset}
+              onUpload={openUpload}
+            />
+          </div>
+        ) : (
+          <div className="flex h-[560px] flex-none flex-col md:h-auto md:min-h-0 md:flex-1">
+            <ImageGallery 
+              tab={view}
+              activeAssetId={activeAsset?.id} 
+              selectedReferenceIds={referenceAssets.map((asset) => asset.id)}
+              maxReferences={mode === "generate"
+                ? maxReferences
+                : Math.max(0, maxReferences - (activeAsset ? 1 : 0))}
+              onSelect={selectAsset}
+              onToggleReference={toggleReference}
+              onReuseJob={reuseSettings}
+              onUpload={openUpload}
+              uploadedAssetId={uploadedInput?.id}
+            />
+          </div>
+        )}
       </div>
       {uploadOpen && (
         <UploadImageDialog
