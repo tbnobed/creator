@@ -120,3 +120,13 @@ test("legacy unnamed group openings retain their declared cast", () => {
   scene.action = "The group stands beside the channel.";
   assert.deepEqual(resolveOpeningCast(state, scene).map(c => c.name), ["Cleo"]);
 });
+
+test("surname and extended speaker labels add the speaking character to the scene cast", () => {
+  const { state, scene } = fixture();
+  state.characters.push(character("Ava Wren", "ava"));
+  scene.action = "The tide flows.";
+  scene.dialogue = "CLEO: Hold on. WREN (O.S.): I'm coming.";
+  assert.deepEqual(resolveProductionCast(state, scene).map(c => c.id).sort(), ["ava", "cleo"]);
+  scene.dialogue = "SFX: Gulls cry.";
+  assert.deepEqual(resolveProductionCast(state, scene).map(c => c.id), []);
+});

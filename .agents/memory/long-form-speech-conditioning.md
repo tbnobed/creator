@@ -21,3 +21,5 @@ Use one minutes-and-seconds target control for summaries, not fixed Test/Short/E
 
 **How to apply:** Support sub-minute targets and retain authored script timings rather than forcing scripts to match a summary target.
 **Sound cues in dialogue:** screenplay lines labelled SFX/MUSIC/AMBIENCE/FOLEY etc. are sound design, not speakers. Strip them from spoken turns and add them to the soundscape. **Why:** an "SFX:" line failed a long-form shot as an unassigned speaker.
+
+**Speaker labels:** screenplays label speakers by surname and with extensions ("RIDLEY (V.O.)"). Resolve unique name parts; keep failing on ambiguous or unknown labels. Production render plans snapshot cast IDs, so dispatch must also include currently locked production looks. **Why:** RIDLEY shots failed although the character existed.

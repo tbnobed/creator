@@ -100,3 +100,12 @@ test("SFX and music cues are sound design, not unassigned speakers", () => {
   assert.doesNotMatch(cueOnly, /exact_dialogue|<d>/);
   assert.match(cueOnly, /A heavy stone grinds open\./);
 });
+
+test("surname speaker labels and screenplay extensions resolve to a unique character", () => {
+  const names = ["Ava Ridley", "Eli"];
+  assert.deepEqual(h3DialogueTurns("RIDLEY (V.O.): Hold the line.\nELI: Holding.", names), [
+    { speakerIndex: 0, text: "Hold the line." }, { speakerIndex: 1, text: "Holding." },
+  ]);
+  assert.throws(() => h3DialogueTurns("RIDLEY: Hello.", ["Ava Ridley", "Sam Ridley"]), /does not match.*Ava Ridley, Sam Ridley/);
+  assert.throws(() => h3DialogueTurns("OWEN (O.S.): Hello.", names), /does not match/);
+});

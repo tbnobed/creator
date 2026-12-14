@@ -1542,7 +1542,14 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
         const job = await createAndSubmitGeneration({
           tenantId: project.tenantId,
           createdByUserId: project.createdByUserId,
-          characterIds: characterIdsForLongFormShot(project.characterIds, claimed),
+          // Production casts can be locked after the render plan was created;
+          // use the current locked looks so later speakers are recognized.
+          characterIds: production
+            ? [...new Set([
+              ...characterIdsForLongFormShot(project.characterIds, claimed),
+              ...productionState(production).characters.flatMap(c => c.characterId ? [c.characterId] : []),
+            ])]
+            : characterIdsForLongFormShot(project.characterIds, claimed),
           settingId: project.settingId ?? undefined,
           prompt: (() => {
             const prompt = production

@@ -1,5 +1,6 @@
 import type { ProductionCharacter, ProductionScene, ProductionState } from "./production-types";
 import { isProductionDirectionLabel } from "./production-script-cues";
+import { nameParts } from "./h3-dialogue";
 
 const normalize = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 const shortName = (name: string) => normalize(name).split(/[\s(]/)[0];
@@ -30,8 +31,18 @@ export function resolveProductionCast(state: ProductionState, scene: ProductionS
   // Planning/editing can leave the cast list empty even while a known character
   // remains in the action or shot. Recover only names from this production.
   const dialogue = [scene.dialogue, ...(scene.shots ?? []).map(s => s.dialogue)].join("\n");
-  const speakers = [...dialogue.matchAll(/^\s*([\p{L} .'-]+):/gmu)]
-    .map(match => match[1]).filter(name => !isProductionDirectionLabel(name));
+  // Labels may carry screenplay extensions ("RIDLEY (V.O.):") or share a line
+  // with an earlier turn in older drafts.
+  const speakers = [...dialogue.matchAll(/(?:^|[.!?…]["'”]?[ \t]+)[ \t]*([\p{L}][\p{L} .'’-]{0,60}?)\s*(?:\([^)\n]*\))?\s*:/gmu)]
+    .map(match => match[1].trim()).filter(name => !isProductionDirectionLabel(name));
+  // A label that is only part of one character's name (usually a surname)
+  // identifies that character; ambiguous parts are left for the render check.
+  for (const label of speakers) {
+    const key = normalize(label);
+    if (state.characters.some(c => normalize(c.name) === key || shortName(c.name) === key)) continue;
+    const parts = nameParts(state.characters.map(c => c.name), label);
+    if (parts.length === 1) selected.add(state.characters[parts[0]].id);
+  }
   let remaining = normalize([scene.action, ...(scene.shots ?? []).map(s => s.prompt), ...speakers].join("\n"));
   const pattern = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}_])${escapePattern(normalize(name))}(?![\\p{L}\\p{N}_])`, "gu");
   // Consume full names first, longest first: "Cleo North" must not also select
