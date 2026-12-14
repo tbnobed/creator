@@ -1,0 +1,1 @@
+ALTER TABLE "obtv_long_form_shots" ADD COLUMN "continuity_mode" text DEFAULT 'cut' NOT NULL;

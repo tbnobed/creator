@@ -9,6 +9,7 @@ import type { GenerationJobKlingElementsItem } from './generationJobKlingElement
 import type { GenerationJobProvider } from './generationJobProvider';
 import type { GenerationJobProviderTaskMetadata } from './generationJobProviderTaskMetadata';
 import type { GenerationJobStatus } from './generationJobStatus';
+import type { RenderBackend } from './renderBackend';
 
 export interface GenerationJob {
   id: string;
@@ -72,6 +73,7 @@ export interface GenerationJob {
   currentNode: string | null;
   /** @nullable */
   serverName: string | null;
+  renderBackend: RenderBackend | null;
   /** @nullable */
   workflowName: string | null;
   /** @nullable */

@@ -8,7 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { Page, PageHeader } from "@/components/layout/page";
-import { Activity, ArrowLeft, ArrowRight, Clock, Film, Loader2, Play, Server, Square, Trash2, Video, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, ArrowLeft, ArrowRight, Clock, Film, Loader2, Play, Server, Square, Trash2, Video, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -288,9 +288,11 @@ function groupHistoryJobs(jobs: GenerationJob[]) {
 
 function GenerationCard({ job, onOpen, onCancel, onDelete, cancelPending, deletePending, compact = false }: { job: GenerationJob; onOpen: (id: string) => void; onCancel: (id: string) => void; onDelete: (id: string) => void; cancelPending: boolean; deletePending: boolean; compact?: boolean }) {
   const isCancellable = ACTIVE_STATUSES.includes(job.status);
+  // Label the backend that actually rendered this job, not the one requested.
   const executionLabel = job.provider === "FAL"
-    ? formatProviderModel(job.providerModelId)
-    : "Local GPU / Comfy";
+    ? formatProviderModel(job.providerModelId).replace(/^Cloud/, "Cloud API")
+    : `Local Comfy${job.serverName ? ` · ${job.serverName}` : ""}`;
+  const fellBackToLocal = job.renderBackend?.fellBackToLocal === true;
   const poster = job.status === "COMPLETED" && job.outputUrl ? job.outputUrl : null;
 
   return (
@@ -342,6 +344,11 @@ function GenerationCard({ job, onOpen, onCancel, onDelete, cancelPending, delete
           <span className="flex items-center gap-1 bg-black/40 px-1.5 py-0.5 rounded border border-white/10 backdrop-blur-sm">
             <Server className="size-2.5" /> {executionLabel}
           </span>
+          {fellBackToLocal && (
+            <span className="flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/25 px-1.5 py-0.5 font-medium text-amber-100 backdrop-blur-sm" title="Cloud was requested, but this shot rendered on a local Comfy worker." data-testid={`badge-local-fallback-${job.id}`}>
+              <AlertTriangle className="size-2.5" /> Fell back to local
+            </span>
+          )}
           <span className="bg-black/40 px-1.5 py-0.5 rounded border border-white/10 backdrop-blur-sm">
             {formatDistanceToNow(new Date(job.createdAt))} ago
           </span>

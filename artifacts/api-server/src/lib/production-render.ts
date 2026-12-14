@@ -10,7 +10,12 @@ import { stateOf } from "./production-store";
 import { productionAppearance, approvedProductionProp } from "./production-appearance";
 import { requireOpening } from "./production-openings";
 import { requireProductionScenery } from "./production-scenery";
-import { hasSevereExposureDrift, meanFrameBrightness, productionExposureForShot, requestsExposureChange } from "./production-exposure";
+import { productionExposureForShot, requestsExposureChange } from "./production-exposure";
+import { colourMatchFrame, cumulativeDrift, imageFrameStats, videoFirstFrameStats, videoLastFrameStats, type DriftVerdict } from "./production-frames";
+import { effectiveContinuityModes, inferContinuityMode, normalizeContinuityMode, type ShotContinuityMode } from "./production-continuity-mode";
+import { cutKeyframeStorageKey } from "./production-keyframe";
+import { generationJobsTable } from "@workspace/db";
+import { logger } from "./logger";
 import { type ProductionScene } from "./production-types";
 import { mediaStorage } from "./storage-service";
 import { createLongFormProject, pauseLongFormProject, reassembleLongFormProject, retryLongFormShot, startLongFormProject, updateLongFormShot } from "./long-form-service";
@@ -84,7 +89,9 @@ export async function prepareProductionRender(row: ProductionProjectRow): Promis
     for (let i = 0; i < created.length; i++) {
       const planned = shots[i], scene = state.story.scenes.find(s => s.sceneNumber === planned.sceneNumber)!;
       const cast = resolveProductionCast(state, scene).flatMap(c => c.characterId ? [c.characterId] : []);
-      await tx.update(longFormShotsTable).set({ sceneNumber: planned.sceneNumber, shotNumber: i + 1, durationSeconds: planned.durationSeconds, dialogue: planned.dialogue, characterIds: cast }).where(eq(longFormShotsTable.id, created[i].id));
+      const previousInScene = i > 0 && shots[i - 1].sceneNumber === planned.sceneNumber ? shots[i - 1].prompt : null;
+      const continuityMode = inferContinuityMode(planned.prompt, previousInScene, state.characters.map(c => c.name));
+      await tx.update(longFormShotsTable).set({ sceneNumber: planned.sceneNumber, shotNumber: i + 1, durationSeconds: planned.durationSeconds, dialogue: planned.dialogue, characterIds: cast, continuityMode }).where(eq(longFormShotsTable.id, created[i].id));
     }
     await tx.update(productionProjectsTable).set({ renderProjectId: render.id }).where(eq(productionProjectsTable.id, row.id));
   });
@@ -162,7 +169,7 @@ export async function dispatchProductionCloudShot(row: ProductionProjectRow, sho
       characterIds: [], cameraInstructions: shot.cameraInstructions, motionInstructions: shot.motionInstructions,
       durationSeconds: shot.durationSeconds, width: state.settings.width, height: state.settings.height,
       fps: state.settings.fps, qualityPreset: state.settings.qualityPreset, seedMode: "RANDOM",
-      ...refs, seed: undefined, longFormShotId: shot.id,
+      ...refs, seed: undefined, longFormShotId: shot.id, requestedBackend: "CLOUD",
       onJobCreated: async job => {
         await db.update(longFormShotsTable).set({ generationJobId: job.id, status: "RENDERING" }).where(eq(longFormShotsTable.id, shot.id));
       },
@@ -205,42 +212,94 @@ export async function productionShotReferences(row: ProductionProjectRow, shot: 
   const assets = await db.select().from(imageStudioAssetsTable).where(and(eq(imageStudioAssetsTable.tenantId, row.tenantId), inArray(imageStudioAssetsTable.id, [...new Set(ids)])));
   if (assets.length !== new Set(ids).size) throw new Error("A locked production reference was removed. Restore it before rendering.");
   const keys = [...new Set(ids)].map(id => assets.find(a => a.id === id)!.storageKey);
-  // A scene cut establishes the assigned new set. Only continue the previous
-  // frame within the same scene, otherwise the old location anchors the cut.
+  const opening = assets.find(a => a.id === composed.assetId);
+  if (!opening) throw new Error("The approved opening image was removed.");
+  const openingPath = mediaStorage.resolvePath(opening.storageKey);
+  // Continuity is decided per shot. A scene's first shot starts from the
+  // approved opening; other "cut" shots get a fresh keyframe; "continuous"
+  // shots continue a lossless, colour-matched last frame (max 3 in a row).
+  const sceneShots = orderedShots.filter(s => s.sceneNumber === shot.sceneNumber).sort((a, b) => a.shotNumber - b.shotNumber);
+  const modes = effectiveContinuityModes(sceneShots.map(s => normalizeContinuityMode(s.continuityMode)));
+  let mode: ShotContinuityMode = modes[sceneShots.findIndex(s => s.id === shot.id)] ?? "cut";
   const previous = previousProductionShot(shot, orderedShots);
-  // The opening shot uses the approved location plate; subsequent shots use
-  // the actual previous output frame. Never leave firstFrame placeholders unset.
   let startFrameKey: string;
-  if (previous) {
-    if (previous.status !== "COMPLETED" || !previous.outputStorageKey) throw new Error("Waiting for the previous shot to finish before continuing its last frame.");
-    const directory = await mkdtemp(path.join(tmpdir(), "production-last-frame-"));
-    try {
-      const output = path.join(directory, "frame.png");
-      await exec("ffmpeg", ["-y", "-sseof", "-1", "-i", mediaStorage.resolvePath(previous.outputStorageKey), "-update", "1", output], { timeout: 60000, maxBuffer: 1024 * 1024 });
-      // Preserve the exact final frame. Stop a severe unintended fade before
-      // passing it to another sampler, rather than brightening it silently.
-      if (!requestsExposureChange(previous.prompt) && !requestsExposureChange(shot.prompt)) {
-        const opening = assets.find(a => a.id === composed.assetId)!;
-        const [anchor, first, last] = await Promise.all([
-          meanFrameBrightness(mediaStorage.resolvePath(opening.storageKey)),
-          meanFrameBrightness(mediaStorage.resolvePath(previous.outputStorageKey)),
-          meanFrameBrightness(output),
-        ]);
-        if (hasSevereExposureDrift(anchor, first, last)) {
-          throw new Error(`Exposure drift detected after shot ${previous.shotNumber}: its ending is substantially darker than both its opening and the approved scene image. Correct and re-render that shot with stable lighting before continuing. The exact continuation frame has not been altered.`);
-        }
-      }
-      startFrameKey = await mediaStorage.storeGenerationReferenceMedia("image/png", await readFile(output), row.tenantId);
-    } finally { await rm(directory, { recursive: true, force: true }); }
-  } else {
-    const opening=assets.find(a=>a.id===composed.assetId);
-    if(!opening)throw new Error("The approved opening image was removed.");
+  let source: "opening" | "keyframe" | "lossless-last-frame";
+  let reason: string | undefined;
+  if (!previous) {
+    mode = "cut";
+    source = "opening";
     startFrameKey = await registerProductionFrame(opening.storageKey, opening.mimeType, row.tenantId);
+  } else {
+    if (previous.status !== "COMPLETED" || !previous.outputStorageKey) throw new Error("Waiting for the previous shot to finish before continuing its last frame.");
+    const lossless = await losslessLastFrameKey(previous);
+    const exposure = await measureShotAgainstScene(previous, openingPath, lossless);
+    if (mode === "continuous") {
+      const intentional = requestsExposureChange(previous.prompt) || requestsExposureChange(shot.prompt);
+      if (!lossless) {
+        mode = "cut";
+        reason = "The previous shot has no lossless last frame (rendered before this change or on Cloud), so this shot starts from a fresh keyframe.";
+      } else if (exposure.drifted && !intentional) {
+        mode = "cut";
+        reason = `Cumulative drift after shot ${previous.shotNumber} (${exposure.reason}), so this shot starts from a fresh keyframe.`;
+      }
+    }
+    if (mode === "continuous" && lossless) {
+      const directory = await mkdtemp(path.join(tmpdir(), "production-continuation-"));
+      try {
+        const output = path.join(directory, "frame.png");
+        await colourMatchFrame(mediaStorage.resolvePath(lossless), openingPath, output, state.settings.width, state.settings.height);
+        startFrameKey = await mediaStorage.storeGenerationReferenceMedia("image/png", await readFile(output), row.tenantId);
+        source = "lossless-last-frame";
+      } finally { await rm(directory, { recursive: true, force: true }); }
+    } else {
+      const keyframe = await cutKeyframeStorageKey(row, state, scene, shot, composed.assetId!);
+      startFrameKey = await registerProductionFrame(keyframe.storageKey, keyframe.mimeType, row.tenantId);
+      source = "keyframe";
+    }
   }
+  if (reason) logger.info({ shotId: shot.id, reason }, "Production shot forced to cut");
+  await db.update(longFormShotsTable).set({
+    continuity: sql`${longFormShotsTable.continuity} || ${JSON.stringify({ startFrame: { mode, source, ...(reason ? { reason } : {}) } })}::jsonb`,
+  }).where(eq(longFormShotsTable.id, shot.id));
   return {
     referenceImageKeys: keys, mandatoryReferenceImageCount: keys.length,
     explicitReferenceImagesOnly: true,
-    startFrameKey, seed: productionRetrySeed(cast[0]?.seed ?? place.seed, shot.retryCount),
+    startFrameKey, startFrameSource: source, captureLastFrame: true,
+    seed: productionRetrySeed(cast[0]?.seed ?? place.seed, shot.retryCount),
     continuityContext: `Location ${scene.location}, ${scene.timeOfDay}. ${productionExposureForShot(shot.prompt)} ${notes.join(". ")}`.slice(0, 5000),
   };
+}
+
+/** Lossless PNG saved from the previous render's decoded frames, if its workflow produced one. */
+async function losslessLastFrameKey(previous: LongFormShot): Promise<string | null> {
+  if (!previous.generationJobId) return null;
+  const [job] = await db.select({ metadata: generationJobsTable.providerTaskMetadata })
+    .from(generationJobsTable).where(eq(generationJobsTable.id, previous.generationJobId));
+  const key = job?.metadata?.lastFrameStorageKey;
+  return typeof key === "string" && key ? key : null;
+}
+
+/**
+ * Compare a completed shot's first and last frames with the scene's approved
+ * image (mean luminance and sharpness). Thresholds are cumulative against the
+ * approved image, not per-step drops. The result is stored on the shot.
+ */
+async function measureShotAgainstScene(shot: LongFormShot, sceneImagePath: string, losslessKey: string | null): Promise<DriftVerdict> {
+  const output = mediaStorage.resolvePath(shot.outputStorageKey!);
+  const [anchor, first, last] = await Promise.all([
+    imageFrameStats(sceneImagePath),
+    videoFirstFrameStats(output),
+    losslessKey ? imageFrameStats(mediaStorage.resolvePath(losslessKey)) : videoLastFrameStats(output),
+  ]);
+  const verdict = cumulativeDrift(anchor, first, last);
+  const exposure = {
+    anchorLuma: anchor.luma, anchorSharpness: anchor.sharpness,
+    firstLuma: first.luma, firstSharpness: first.sharpness,
+    lastLuma: last.luma, lastSharpness: last.sharpness,
+    drifted: verdict.drifted, ...(verdict.reason ? { reason: verdict.reason } : {}),
+  };
+  await db.update(longFormShotsTable).set({
+    continuity: sql`${longFormShotsTable.continuity} || ${JSON.stringify({ exposure })}::jsonb`,
+  }).where(eq(longFormShotsTable.id, shot.id));
+  return verdict;
 }

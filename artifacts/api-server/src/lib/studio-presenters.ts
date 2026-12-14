@@ -87,6 +87,21 @@ export function presentWorkflow(workflow: WorkflowTemplate) {
   };
 }
 
+/** Which backend actually rendered a job; flags a local render when Cloud was requested. */
+export function presentRenderBackend(
+  job: Pick<GenerationJob, "provider" | "providerModelId" | "providerTaskMetadata">,
+  serverName: string | null,
+) {
+  const actual = job.provider === "FAL" ? "CLOUD" as const : "LOCAL" as const;
+  const requestedRaw = job.providerTaskMetadata?.requestedBackend;
+  const requested = requestedRaw === "CLOUD" || requestedRaw === "LOCAL" ? requestedRaw : null;
+  const fellBackToLocal = requested === "CLOUD" && actual === "LOCAL";
+  const label = actual === "CLOUD"
+    ? `Cloud API${job.providerModelId ? ` · ${job.providerModelId.replace(/^fal-ai\//, "")}` : ""}`
+    : `Local Comfy${serverName ? ` · ${serverName}` : ""}${fellBackToLocal ? " (fallback)" : ""}`;
+  return { actual, requested, fellBackToLocal, label };
+}
+
 export function presentGeneration(
   job: GenerationJob,
   serverName: string | null,
@@ -162,6 +177,7 @@ export function presentGeneration(
     progress: job.progress,
     currentNode: sanitizeProviderMessage(job.currentNode),
     serverName,
+    renderBackend: presentRenderBackend(job, serverName),
     workflowName,
     longFormProjectId: longFormContext?.projectId ?? null,
     longFormShotId: job.longFormShotId,

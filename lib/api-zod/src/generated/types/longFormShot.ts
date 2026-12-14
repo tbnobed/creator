@@ -6,9 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LongFormShotContinuity } from './longFormShotContinuity';
+import type { LongFormShotContinuityMode } from './longFormShotContinuityMode';
+import type { LongFormShotExposure } from './longFormShotExposure';
+import type { LongFormShotStartFrame } from './longFormShotStartFrame';
 import type { LongFormShotStatus } from './longFormShotStatus';
 import type { LongFormShotStill } from './longFormShotStill';
 import type { LongFormShotTransition } from './longFormShotTransition';
+import type { RenderBackend } from './renderBackend';
 
 export interface LongFormShot {
   id: string;
@@ -21,6 +25,8 @@ export interface LongFormShot {
   motionInstructions: string;
   continuityNote: string;
   transition: LongFormShotTransition;
+  /** cut starts from a fresh keyframe; continuous continues the previous shot's lossless last frame (max 3 in a row). */
+  continuityMode: LongFormShotContinuityMode;
   durationSeconds: number;
   status: LongFormShotStatus;
   retryCount: number;
@@ -33,6 +39,11 @@ export interface LongFormShot {
   generationId: string | null;
   /** @nullable */
   serverName: string | null;
+  renderBackend: RenderBackend | null;
+  /** @nullable */
+  startFrame?: LongFormShotStartFrame;
+  /** @nullable */
+  exposure?: LongFormShotExposure;
   /** @nullable */
   outputUrl: string | null;
   /** @nullable */

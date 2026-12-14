@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LongFormShotContinuity } from './longFormShotContinuity';
+import type { LongFormShotUpdateContinuityMode } from './longFormShotUpdateContinuityMode';
 import type { LongFormShotUpdateTransition } from './longFormShotUpdateTransition';
 
 export interface LongFormShotUpdate {
@@ -28,6 +29,7 @@ export interface LongFormShotUpdate {
   /** @maxLength 5000 */
   continuityNote?: string;
   transition?: LongFormShotUpdateTransition;
+  continuityMode?: LongFormShotUpdateContinuityMode;
   /**
      * @minimum 1
      * @maximum 999

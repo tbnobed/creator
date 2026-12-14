@@ -2030,6 +2030,12 @@ export const ListGenerationsResponse = zod.object({
   "progress": zod.number().nullable(),
   "currentNode": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
   "workflowName": zod.string().nullable(),
   "longFormProjectId": zod.string().nullable(),
   "longFormShotId": zod.string().nullable(),
@@ -2186,6 +2192,12 @@ export const CreateGenerationResponse = zod.object({
   "progress": zod.number().nullable(),
   "currentNode": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
   "workflowName": zod.string().nullable(),
   "longFormProjectId": zod.string().nullable(),
   "longFormShotId": zod.string().nullable(),
@@ -2254,6 +2266,12 @@ export const GetGenerationResponse = zod.object({
   "progress": zod.number().nullable(),
   "currentNode": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
   "workflowName": zod.string().nullable(),
   "longFormProjectId": zod.string().nullable(),
   "longFormShotId": zod.string().nullable(),
@@ -2371,6 +2389,12 @@ export const SubmitVideoUpscaleResponse = zod.object({
   "progress": zod.number().nullable(),
   "currentNode": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
   "workflowName": zod.string().nullable(),
   "longFormProjectId": zod.string().nullable(),
   "longFormShotId": zod.string().nullable(),
@@ -2439,6 +2463,12 @@ export const CancelGenerationResponse = zod.object({
   "progress": zod.number().nullable(),
   "currentNode": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
   "workflowName": zod.string().nullable(),
   "longFormProjectId": zod.string().nullable(),
   "longFormShotId": zod.string().nullable(),
@@ -2507,6 +2537,12 @@ export const RetryGenerationResponse = zod.object({
   "progress": zod.number().nullable(),
   "currentNode": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
   "workflowName": zod.string().nullable(),
   "longFormProjectId": zod.string().nullable(),
   "longFormShotId": zod.string().nullable(),
@@ -2708,6 +2744,12 @@ export const GetDashboardSummaryResponse = zod.object({
   "progress": zod.number().nullable(),
   "currentNode": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
   "workflowName": zod.string().nullable(),
   "longFormProjectId": zod.string().nullable(),
   "longFormShotId": zod.string().nullable(),
@@ -3027,6 +3069,7 @@ export const CreateLongFormProjectResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -3048,6 +3091,27 @@ export const CreateLongFormProjectResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))
@@ -3169,6 +3233,7 @@ export const GetLongFormProjectResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -3190,6 +3255,27 @@ export const GetLongFormProjectResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))
@@ -3321,6 +3407,7 @@ export const StartLongFormProjectResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -3342,6 +3429,27 @@ export const StartLongFormProjectResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))
@@ -3520,6 +3628,7 @@ export const UpdateLongFormContinuityResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -3541,6 +3650,27 @@ export const UpdateLongFormContinuityResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))
@@ -3662,6 +3792,7 @@ export const ReassembleLongFormProjectResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -3683,6 +3814,27 @@ export const ReassembleLongFormProjectResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))
@@ -3804,6 +3956,7 @@ export const PauseLongFormProjectResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -3825,6 +3978,27 @@ export const PauseLongFormProjectResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))
@@ -3946,6 +4120,7 @@ export const CancelLongFormProjectResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -3967,6 +4142,27 @@ export const CancelLongFormProjectResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))
@@ -4015,6 +4211,7 @@ export const UpdateLongFormShotBody = zod.object({
   "motionInstructions": zod.string().max(updateLongFormShotBodyMotionInstructionsMax).optional(),
   "continuityNote": zod.string().max(updateLongFormShotBodyContinuityNoteMax).optional(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']).optional(),
+  "continuityMode": zod.enum(['cut', 'continuous']).optional(),
   "sceneNumber": zod.number().min(1).max(updateLongFormShotBodySceneNumberMax).optional(),
   "durationSeconds": zod.number().min(updateLongFormShotBodyDurationSecondsMin).max(updateLongFormShotBodyDurationSecondsMax).optional(),
   "continuity": zod.object({
@@ -4046,6 +4243,7 @@ export const UpdateLongFormShotResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -4067,6 +4265,27 @@ export const UpdateLongFormShotResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 })
@@ -4100,6 +4319,7 @@ export const RetryLongFormShotResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -4121,6 +4341,27 @@ export const RetryLongFormShotResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 })
@@ -4158,6 +4399,7 @@ export const AttachLongFormShotStillResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -4179,6 +4421,27 @@ export const AttachLongFormShotStillResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 })
@@ -4212,6 +4475,7 @@ export const ClearLongFormShotStillResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -4233,6 +4497,27 @@ export const ClearLongFormShotStillResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 })
@@ -4278,6 +4563,7 @@ export const ReviewLongFormShotStillResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -4299,6 +4585,27 @@ export const ReviewLongFormShotStillResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 })
@@ -4435,6 +4742,7 @@ export const UpdateLongFormTimelineResponse = zod.object({
   "motionInstructions": zod.string(),
   "continuityNote": zod.string(),
   "transition": zod.enum(['CUT', 'DISSOLVE', 'FADE']),
+  "continuityMode": zod.enum(['cut', 'continuous']).describe('cut starts from a fresh keyframe; continuous continues the previous shot\'s lossless last frame (max 3 in a row).'),
   "durationSeconds": zod.number(),
   "status": zod.enum(['PLANNED', 'QUEUED', 'RENDERING', 'COMPLETED', 'FAILED', 'CANCELLED']),
   "retryCount": zod.number(),
@@ -4456,6 +4764,27 @@ export const UpdateLongFormTimelineResponse = zod.object({
 }),
   "generationId": zod.string().nullable(),
   "serverName": zod.string().nullable(),
+  "renderBackend": zod.object({
+  "actual": zod.enum(['CLOUD', 'LOCAL']),
+  "requested": zod.string().nullable(),
+  "fellBackToLocal": zod.boolean(),
+  "label": zod.string()
+}).nullable().describe('Which backend actually rendered the job, and whether it fell back to local.'),
+  "startFrame": zod.object({
+  "mode": zod.enum(['cut', 'continuous']),
+  "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
+  "reason": zod.string().optional()
+}).nullish(),
+  "exposure": zod.object({
+  "drifted": zod.boolean(),
+  "reason": zod.string().optional(),
+  "anchorLuma": zod.number().optional(),
+  "firstLuma": zod.number().optional(),
+  "lastLuma": zod.number().optional(),
+  "anchorSharpness": zod.number().optional(),
+  "firstSharpness": zod.number().optional(),
+  "lastSharpness": zod.number().optional()
+}).nullish(),
   "outputUrl": zod.string().nullable(),
   "errorMessage": zod.string().nullable()
 }))

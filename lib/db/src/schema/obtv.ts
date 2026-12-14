@@ -362,6 +362,17 @@ export type LongFormShotContinuity = {
   voiceCloningEnabled: boolean;
   emotionNotes?: string;
   performanceNotes?: string;
+  /** Production cut shots: fresh start keyframe built before animation. */
+  keyframe?: { jobId: string; sourceKey: string; assetId?: string; storageKey?: string; mimeType?: string };
+  /** Start frame actually used for the last dispatch, and why. */
+  startFrame?: { mode: "cut" | "continuous"; source: "opening" | "keyframe" | "lossless-last-frame"; reason?: string };
+  /** Measured against the scene's approved image (luma 0–255, Laplacian variance sharpness). */
+  exposure?: {
+    anchorLuma: number; anchorSharpness: number;
+    firstLuma: number; firstSharpness: number;
+    lastLuma: number; lastSharpness: number;
+    drifted: boolean; reason?: string;
+  };
 };
 
 export const longFormShotsTable = pgTable(
@@ -380,6 +391,8 @@ export const longFormShotsTable = pgTable(
     motionInstructions: text("motion_instructions").notNull().default(""),
     continuityNote: text("continuity_note").notNull().default(""),
     transition: text("transition").notNull().default("CUT"),
+    /** "cut" starts from a fresh keyframe; "continuous" continues the previous shot's last frame. */
+    continuityMode: text("continuity_mode").notNull().default("cut"),
     durationSeconds: real("duration_seconds").notNull(),
     status: text("status").notNull().default("PLANNED"),
     characterIds: text("character_ids").array().notNull().default([]),

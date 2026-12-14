@@ -313,6 +313,37 @@ function SceneRow({ n, title, where, shots, run, busy, editable=false }: { n: nu
   );
 }
 
+const START_FRAME_SOURCE: Record<string, string> = {
+  opening: "approved scene image",
+  keyframe: "fresh keyframe",
+  "lossless-last-frame": "previous shot's last frame",
+};
+
+/** Continuity decision and the backend that actually rendered this shot. */
+function ShotRenderFacts({ shot }: { shot: LongFormShot }) {
+  const mode = shot.startFrame?.mode ?? shot.continuityMode;
+  const backend = shot.renderBackend;
+  const backendLabel = backend
+    ? backend.actual === "CLOUD" ? "Cloud API" : `Local Comfy${shot.serverName ? ` · ${shot.serverName}` : ""}`
+    : null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-7 text-[10px] text-muted-foreground" data-testid={`shot-facts-${shot.id}`}>
+      <span className="rounded border border-border/60 px-1.5 py-0.5" title={shot.startFrame ? `Started from the ${START_FRAME_SOURCE[shot.startFrame.source] ?? shot.startFrame.source}` : "Planned continuity"}>
+        {mode === "continuous" ? "Continuous" : "Cut"}
+        {shot.startFrame ? ` · ${START_FRAME_SOURCE[shot.startFrame.source] ?? shot.startFrame.source}` : ""}
+      </span>
+      {backendLabel && <span className="rounded border border-border/60 px-1.5 py-0.5" data-testid={`text-shot-backend-${shot.id}`}>{backendLabel}</span>}
+      {backend?.fellBackToLocal && (
+        <span className="flex items-center gap-1 rounded border border-amber-500/50 bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-600 dark:text-amber-300" data-testid={`badge-shot-local-fallback-${shot.id}`}>
+          <AlertTriangle className="h-3 w-3" /> Fell back to local
+        </span>
+      )}
+      {shot.startFrame?.reason && <span className="w-full text-amber-600 dark:text-amber-300">Forced cut: {shot.startFrame.reason}</span>}
+      {shot.exposure?.drifted && !shot.startFrame?.reason && <span className="w-full text-amber-600 dark:text-amber-300">Drift vs. scene image: {shot.exposure.reason}</span>}
+    </div>
+  );
+}
+
 export function ShotFix({ shot, run, busy, initial = "" }: { shot: LongFormShot; run: RunAction; busy: boolean; initial?: string }) {
   const [text, setText] = useState(initial);
   const [open, setOpen] = useState(false);
@@ -340,6 +371,7 @@ export function ShotFix({ shot, run, busy, initial = "" }: { shot: LongFormShot;
           data-testid={`button-rerender-shot-${shot.id}`}>Re-render</Button>
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setOpen((o) => !o); if (shot.outputUrl) setPreview(true); }} disabled={busy || shotIsRendering(shot.status)} data-testid={`button-correct-shot-${shot.id}`}>Correct</Button>
       </div>
+      <ShotRenderFacts shot={shot} />
       {preview && shot.outputUrl && <div id={`preview-${shot.id}`} className="mt-3">
         <video key={shot.outputUrl} src={shot.outputUrl} controls playsInline preload="metadata"
           aria-label={`Preview scene ${shot.sceneNumber}, shot ${shot.shotNumber}`}

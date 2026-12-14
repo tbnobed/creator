@@ -29,6 +29,9 @@ import { cancelGeneration, createAndSubmitGeneration } from "./generation-servic
 import { logger } from "./logger";
 import { productionForRender, productionShotReferences, dispatchProductionCloudShot } from "./production-render";
 import { productionShotPrompt } from "./production-shot-prompt";
+import { ProductionStartFramePending } from "./production-keyframe";
+import { normalizeContinuityMode } from "./production-continuity-mode";
+import { presentRenderBackend } from "./studio-presenters";
 import { productionDispatchBlock, readyProductionShots } from "./production-dispatch";
 import { stateOf as productionState } from "./production-store";
 import { comfyServerLockKey, getAssignableWorker, liveWorker } from "./worker-lifecycle";
@@ -77,7 +80,7 @@ export type OwnedLongFormProjectInput = LongFormProjectInput & {
 
 export type LongFormShotUpdate = Partial<Pick<
   LongFormShot,
-  "title" | "prompt" | "dialogue" | "cameraInstructions" | "motionInstructions" | "continuityNote" | "transition" | "durationSeconds" | "sceneNumber"
+  "title" | "prompt" | "dialogue" | "cameraInstructions" | "motionInstructions" | "continuityNote" | "transition" | "continuityMode" | "durationSeconds" | "sceneNumber"
 >>;
 export type LongFormShotContinuityUpdate = LongFormShotUpdate & {
   continuity?: LongFormShotContinuity;
@@ -660,6 +663,14 @@ async function presentShot(shot: LongFormShot) {
   const [server] = shot.assignedServerId
     ? await db.select({ displayName: comfyServersTable.displayName }).from(comfyServersTable).where(eq(comfyServersTable.id, shot.assignedServerId))
     : [];
+  const [job] = shot.generationJobId
+    ? await db.select({
+      provider: generationJobsTable.provider,
+      providerModelId: generationJobsTable.providerModelId,
+      providerTaskMetadata: generationJobsTable.providerTaskMetadata,
+    }).from(generationJobsTable).where(eq(generationJobsTable.id, shot.generationJobId))
+    : [];
+  const { keyframe: _keyframe, startFrame, exposure, ...continuity } = shot.continuity ?? defaultShotContinuity();
   return {
     id: shot.id,
     sceneNumber: shot.sceneNumber,
@@ -671,6 +682,7 @@ async function presentShot(shot: LongFormShot) {
     motionInstructions: shot.motionInstructions,
     continuityNote: shot.continuityNote,
     transition: shot.transition as "CUT" | "DISSOLVE" | "FADE",
+    continuityMode: normalizeContinuityMode(shot.continuityMode),
     durationSeconds: shot.durationSeconds,
     status: shot.status as "PLANNED" | "QUEUED" | "RENDERING" | "COMPLETED" | "FAILED" | "CANCELLED",
     retryCount: shot.retryCount,
@@ -678,9 +690,12 @@ async function presentShot(shot: LongFormShot) {
     settingId: shot.settingId,
     generationId: shot.generationJobId,
     serverName: server?.displayName ?? null,
+    renderBackend: job ? presentRenderBackend(job, server?.displayName ?? null) : null,
+    startFrame: startFrame ?? null,
+    exposure: exposure ?? null,
     outputUrl: shot.outputStorageKey ? `/api/media/${shot.outputStorageKey}` : null,
     errorMessage: shot.errorMessage,
-    continuity: shot.continuity ?? defaultShotContinuity(),
+    continuity,
     still: stillForShot(shot),
   };
 }
@@ -1581,6 +1596,7 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
               : 0,
            continuityContext: conciseContinuityContext(project, claimed),
           ...productionInputs,
+          requestedBackend: "LOCAL",
           preferredServerId: server.id,
           longFormShotId: claimed.id,
           onJobCreated: async (job) => {
@@ -1592,19 +1608,21 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
           status: "RENDERING",
           assignedServerId: job.comfyServerId ?? server.id,
         }).where(and(eq(longFormShotsTable.id, claimed.id), eq(longFormShotsTable.generationJobId, job.id), eq(longFormShotsTable.status, "QUEUED")));
-        logger.info({ projectId: project.id, shotId: claimed.id, jobId: job.id, server: server.displayName }, "Long-form shot dispatched");
+        logger.info({ projectId: project.id, shotId: claimed.id, jobId: job.id, backend: "LOCAL_COMFY", server: server.displayName }, "Long-form shot dispatched");
         if (project.errorMessage) {
           await db.update(longFormProjectsTable).set({ errorMessage: null }).where(eq(longFormProjectsTable.id, project.id));
         }
         return true;
       } catch (error) {
         const message = error instanceof Error ? error.message : "Could not submit shot";
-        const deferred = message.includes("being reserved by another render") || message.includes("safe render capacity");
+        const deferred = error instanceof ProductionStartFramePending
+          || message.includes("being reserved by another render") || message.includes("safe render capacity");
         await db.update(longFormShotsTable).set(
           deferred
             ? { status: "PLANNED", assignedServerId: null, startedAt: null, errorMessage: null }
             : { status: "FAILED", errorMessage: message },
         ).where(and(eq(longFormShotsTable.id, claimed.id), eq(longFormShotsTable.status, "QUEUED")));
+        if (error instanceof ProductionStartFramePending) await recordDispatchBlock(project, message);
         logger.warn({ err: error, projectId: project.id, shotId: claimed.id, server: server.displayName, deferred }, "Long-form shot dispatch failed");
         return false;
       }

@@ -23,7 +23,7 @@ import { attachFalVideoReferences } from "./fal/client";
 import { comfyServerLockKey, getAssignableWorker, liveWorker, liveWorkerById } from "./worker-lifecycle";
 import { ComfyUIClient, isTransientComfyUIRequestError } from "./comfy/client";
 import { hasRequiredTags } from "./comfy/scheduler";
-import { buildWorkflow, type ParameterMappings } from "./comfy/workflow-builder";
+import { addLosslessLastFrameOutput, LAST_FRAME_SAVE_NODE_ID, buildWorkflow, type ParameterMappings } from "./comfy/workflow-builder";
 import { getWorkflowReferenceRequirements } from "./comfy/workflow-references";
 import { isTenantGenerationReferenceKey, mediaStorage } from "./storage-service";
 import { normalizeLtx25OutputDimension } from "./seed-data/ltx-25";
@@ -300,6 +300,12 @@ export type GenerationRequest = {
   explicitReferenceImagesOnly?: boolean;
   /** Production-owned display names by character ID; screenplay labels use these, not library names. */
   characterNames?: Record<string, string>;
+  /** Save the last decoded frame as a lossless PNG (before video encoding) for continuous shots. */
+  captureLastFrame?: boolean;
+  /** Backend the caller asked for; recorded so a local fallback is visible on the job. */
+  requestedBackend?: "CLOUD" | "LOCAL";
+  /** Start-frame provenance for long-form shots, recorded on the job for diagnostics. */
+  startFrameSource?: "opening" | "keyframe" | "lossless-last-frame";
   continuityContext?: string;
   settingId?: string | null;
   prompt: string;
@@ -325,6 +331,9 @@ export type GenerationRequest = {
 function composerRestoreMetadata(input: GenerationRequest): Record<string, unknown> {
   return {
     ...(input.videoReplacement ? { videoReplacement: input.videoReplacement } : {}),
+    ...(input.requestedBackend ? { requestedBackend: input.requestedBackend } : {}),
+    ...(input.startFrameSource ? { startFrameSource: input.startFrameSource } : {}),
+    ...(input.captureLastFrame ? { captureLastFrame: true } : {}),
     composerRequest: {
       characterIds: input.characterIds ?? [],
       settingId: input.settingId ?? null,
@@ -1118,6 +1127,22 @@ function chooseOutput(
   return null;
 }
 
+function chooseLastFrameOutput(
+  history: Record<string, unknown>,
+  promptId: string,
+): { filename: string; subfolder: string; type: string } | null {
+  const records = Object.values(history);
+  const requested = history[promptId] ?? (records.length === 1 ? records[0] : null);
+  const outputs = requested && typeof requested === "object" ? (requested as { outputs?: Record<string, unknown> }).outputs : undefined;
+  const node = outputs?.[LAST_FRAME_SAVE_NODE_ID] as { images?: ComfyOutputFile[] } | undefined;
+  const file = node?.images?.find(image => typeof image?.filename === "string" && /\.png$/i.test(image.filename));
+  return file ? {
+    filename: file.filename as string,
+    subfolder: typeof file.subfolder === "string" ? file.subfolder : "",
+    type: typeof file.type === "string" ? file.type : "output",
+  } : null;
+}
+
 export async function resumeActiveGenerations(): Promise<void> {
   const terminalCloudJobs = await db
     .select()
@@ -1617,6 +1642,9 @@ export async function createAndSubmitGeneration(input: GenerationRequest): Promi
       ...assetParameters,
       ...referenceVideoParameters,
     });
+    if (input.captureLastFrame && !addLosslessLastFrameOutput(submittedWorkflow)) {
+      logger.warn({ jobId: job.id }, "Workflow has no recognizable video encoder; lossless last frame will be unavailable");
+    }
     if (referenceVideo && workflow.modelFamily.trim().toLowerCase() === "minimax h3") {
       routeMiniMaxReferenceVideoAudio(
         submittedWorkflow,
@@ -2544,9 +2572,23 @@ async function downloadCompletedOutput(
     }
 
     const storageKey = await mediaStorage.storeOutput(outputName, mimeType, bytes, downloading.tenantId);
+    // Lossless continuation frame (PNG from decoded frames, before encoding).
+    const lastFrameFile = chooseLastFrameOutput(history, promptId);
+    let lastFrameStorageKey: string | null = null;
+    if (lastFrameFile) {
+      try {
+        const png = await client.getOutputFile(lastFrameFile.filename, lastFrameFile.subfolder, lastFrameFile.type);
+        lastFrameStorageKey = await mediaStorage.storeGenerationReferenceMedia("image/png", png, downloading.tenantId);
+      } catch (error) {
+        logger.warn({ err: error, jobId }, "Could not retrieve the lossless last frame");
+      }
+    }
     await db
       .update(generationJobsTable)
       .set({
+        ...(lastFrameStorageKey ? {
+          providerTaskMetadata: sql`${generationJobsTable.providerTaskMetadata} || ${JSON.stringify({ lastFrameStorageKey })}::jsonb`,
+        } : {}),
         status: "COMPLETED",
         outputStorageKey: storageKey,
         outputMimeType: mimeType,

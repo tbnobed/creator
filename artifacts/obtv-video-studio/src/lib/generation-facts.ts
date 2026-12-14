@@ -4,7 +4,8 @@ import { displayDuration } from "./studio-display";
 export interface GenerationFactSource {
   status: string; provider: string; providerModelId?: string | null; workflowName?: string | null; qualityPreset: string;
   width: number; height: number; durationSeconds: number; fps: number; seed?: number | null; serverName?: string | null;
-  generationMode?: string | null; voiceCloningEnabled?: boolean | null; longFormSceneNumber?: number | null; longFormShotNumber?: number | null;
+  generationMode?: string | null; voiceCloningEnabled?: boolean | null;
+  renderBackend?: { actual: string; requested?: string | null; fellBackToLocal: boolean } | null; longFormSceneNumber?: number | null; longFormShotNumber?: number | null;
   createdAt: string; queuedAt?: string | null; completedAt?: string | null;
 }
 export interface GenerationFact { key: string; label: string; value: string; testId?: string }
@@ -24,10 +25,17 @@ export function generationModelLabel(job: Pick<GenerationFactSource, "provider" 
   return job.workflowName?.replace(/\s*\((?:A100|H100|RTX[^)]*)\)/gi, "") || "Comfy workflow";
 }
 
+/** The backend that actually rendered the job; a local fallback from Cloud is flagged. */
+export function renderBackendLabel(job: Pick<GenerationFactSource, "provider" | "serverName" | "renderBackend">): string {
+  if (job.provider === "FAL") return "Cloud API";
+  const base = `Local Comfy${job.serverName ? ` · ${job.serverName}` : ""}`;
+  return job.renderBackend?.fellBackToLocal ? `${base} (fallback from Cloud)` : base;
+}
+
 export function generationFacts(job: GenerationFactSource): GenerationFact[] {
   const facts: GenerationFact[] = [
     { key: "status", label: "Status", value: job.status },
-    { key: "provider", label: "Provider", value: job.provider === "FAL" ? "Paid cloud" : "Local GPU / Comfy", testId: "text-generation-provider" },
+    { key: "provider", label: "Rendered by", value: renderBackendLabel(job), testId: "text-generation-provider" },
     { key: "model", label: "Model / workflow", value: generationModelLabel(job), testId: "text-generation-model" },
     { key: "quality", label: "Quality", value: job.qualityPreset },
     { key: "resolution", label: "Resolution", value: `${job.width} × ${job.height}` },

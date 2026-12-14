@@ -1857,6 +1857,26 @@ export type GenerationJobKlingElementsItem = {
   referenceImageKeys: string[];
 };
 
+export type RenderBackendActual = typeof RenderBackendActual[keyof typeof RenderBackendActual];
+
+
+export const RenderBackendActual = {
+  CLOUD: 'CLOUD',
+  LOCAL: 'LOCAL',
+} as const;
+
+/**
+ * Which backend actually rendered the job, and whether it fell back to local.
+ * @nullable
+ */
+export type RenderBackend = {
+  actual: RenderBackendActual;
+  /** @nullable */
+  requested: string | null;
+  fellBackToLocal: boolean;
+  label: string;
+} | null;
+
 export interface GenerationJob {
   id: string;
   title: string;
@@ -1919,6 +1939,7 @@ export interface GenerationJob {
   currentNode: string | null;
   /** @nullable */
   serverName: string | null;
+  renderBackend: RenderBackend | null;
   /** @nullable */
   workflowName: string | null;
   /** @nullable */
@@ -2302,6 +2323,17 @@ export const LongFormShotTransition = {
   FADE: 'FADE',
 } as const;
 
+/**
+ * cut starts from a fresh keyframe; continuous continues the previous shot's lossless last frame (max 3 in a row).
+ */
+export type LongFormShotContinuityMode = typeof LongFormShotContinuityMode[keyof typeof LongFormShotContinuityMode];
+
+
+export const LongFormShotContinuityMode = {
+  cut: 'cut',
+  continuous: 'continuous',
+} as const;
+
 export type LongFormShotStatus = typeof LongFormShotStatus[keyof typeof LongFormShotStatus];
 
 
@@ -2313,6 +2345,46 @@ export const LongFormShotStatus = {
   FAILED: 'FAILED',
   CANCELLED: 'CANCELLED',
 } as const;
+
+export type LongFormShotStartFrameMode = typeof LongFormShotStartFrameMode[keyof typeof LongFormShotStartFrameMode];
+
+
+export const LongFormShotStartFrameMode = {
+  cut: 'cut',
+  continuous: 'continuous',
+} as const;
+
+export type LongFormShotStartFrameSource = typeof LongFormShotStartFrameSource[keyof typeof LongFormShotStartFrameSource];
+
+
+export const LongFormShotStartFrameSource = {
+  opening: 'opening',
+  keyframe: 'keyframe',
+  'lossless-last-frame': 'lossless-last-frame',
+} as const;
+
+/**
+ * @nullable
+ */
+export type LongFormShotStartFrame = {
+  mode: LongFormShotStartFrameMode;
+  source: LongFormShotStartFrameSource;
+  reason?: string;
+} | null;
+
+/**
+ * @nullable
+ */
+export type LongFormShotExposure = {
+  drifted: boolean;
+  reason?: string;
+  anchorLuma?: number;
+  firstLuma?: number;
+  lastLuma?: number;
+  anchorSharpness?: number;
+  firstSharpness?: number;
+  lastSharpness?: number;
+} | null;
 
 export interface LongFormShotContinuity {
   /**
@@ -2360,6 +2432,8 @@ export interface LongFormShot {
   motionInstructions: string;
   continuityNote: string;
   transition: LongFormShotTransition;
+  /** cut starts from a fresh keyframe; continuous continues the previous shot's lossless last frame (max 3 in a row). */
+  continuityMode: LongFormShotContinuityMode;
   durationSeconds: number;
   status: LongFormShotStatus;
   retryCount: number;
@@ -2372,6 +2446,11 @@ export interface LongFormShot {
   generationId: string | null;
   /** @nullable */
   serverName: string | null;
+  renderBackend: RenderBackend | null;
+  /** @nullable */
+  startFrame?: LongFormShotStartFrame;
+  /** @nullable */
+  exposure?: LongFormShotExposure;
   /** @nullable */
   outputUrl: string | null;
   /** @nullable */
@@ -2385,6 +2464,14 @@ export const LongFormShotUpdateTransition = {
   CUT: 'CUT',
   DISSOLVE: 'DISSOLVE',
   FADE: 'FADE',
+} as const;
+
+export type LongFormShotUpdateContinuityMode = typeof LongFormShotUpdateContinuityMode[keyof typeof LongFormShotUpdateContinuityMode];
+
+
+export const LongFormShotUpdateContinuityMode = {
+  cut: 'cut',
+  continuous: 'continuous',
 } as const;
 
 export interface LongFormShotUpdate {
@@ -2407,6 +2494,7 @@ export interface LongFormShotUpdate {
   /** @maxLength 5000 */
   continuityNote?: string;
   transition?: LongFormShotUpdateTransition;
+  continuityMode?: LongFormShotUpdateContinuityMode;
   /**
      * @minimum 1
      * @maximum 999

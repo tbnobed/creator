@@ -3318,7 +3318,7 @@ components:
         seed: { type: ["number", "null"], minimum: 0 }
     GenerationJob:
       type: object
-      required: [id, title, status, provider, providerModelId, providerRequestId, providerTaskMetadata, voiceCloningEnabled, prompt, dialogue, negativePrompt, cameraInstructions, motionInstructions, characterIds, settingId, referenceVideoKey, compiledPrompt, generationMode, qualityPreset, width, height, requestedWidth, requestedHeight, requestedDurationSeconds, fps, durationSeconds, progress, currentNode, serverName, workflowName, longFormProjectId, longFormShotId, longFormProjectTitle, longFormSceneNumber, longFormShotNumber, createdAt]
+      required: [id, title, status, provider, providerModelId, providerRequestId, providerTaskMetadata, voiceCloningEnabled, prompt, dialogue, negativePrompt, cameraInstructions, motionInstructions, characterIds, settingId, referenceVideoKey, compiledPrompt, generationMode, qualityPreset, width, height, requestedWidth, requestedHeight, requestedDurationSeconds, fps, durationSeconds, progress, currentNode, serverName, renderBackend, workflowName, longFormProjectId, longFormShotId, longFormProjectTitle, longFormSceneNumber, longFormShotNumber, createdAt]
       properties:
         id: { type: string }
         title: { type: string }
@@ -3372,6 +3372,7 @@ components:
         progress: { type: ["number", "null"] }
         currentNode: { type: ["string", "null"] }
         serverName: { type: ["string", "null"] }
+        renderBackend: { $ref: "#/components/schemas/RenderBackend" }
         workflowName: { type: ["string", "null"] }
         longFormProjectId: { type: ["string", "null"] }
         longFormShotId: { type: ["string", "null"] }
@@ -3564,7 +3565,7 @@ components:
         updatedAt: { type: string }
     LongFormShot:
       type: object
-      required: [id, sceneNumber, shotNumber, title, prompt, dialogue, cameraInstructions, motionInstructions, continuityNote, transition, durationSeconds, status, retryCount, characterIds, settingId, continuity, still, generationId, serverName, outputUrl, errorMessage]
+      required: [id, sceneNumber, shotNumber, title, prompt, dialogue, cameraInstructions, motionInstructions, continuityNote, transition, continuityMode, durationSeconds, status, retryCount, characterIds, settingId, continuity, still, generationId, serverName, renderBackend, outputUrl, errorMessage]
       properties:
         id: { type: string }
         sceneNumber: { type: number }
@@ -3576,6 +3577,7 @@ components:
         motionInstructions: { type: string }
         continuityNote: { type: string }
         transition: { type: string, enum: [CUT, DISSOLVE, FADE] }
+        continuityMode: { type: string, enum: [cut, continuous], description: "cut starts from a fresh keyframe; continuous continues the previous shot's lossless last frame (max 3 in a row)." }
         durationSeconds: { type: number }
         status: { type: string, enum: [PLANNED, QUEUED, RENDERING, COMPLETED, FAILED, CANCELLED] }
         retryCount: { type: number }
@@ -3585,8 +3587,37 @@ components:
         still: { $ref: "#/components/schemas/LongFormShotStill" }
         generationId: { type: ["string", "null"] }
         serverName: { type: ["string", "null"] }
+        renderBackend: { $ref: "#/components/schemas/RenderBackend" }
+        startFrame:
+          type: ["object", "null"]
+          required: [mode, source]
+          properties:
+            mode: { type: string, enum: [cut, continuous] }
+            source: { type: string, enum: [opening, keyframe, lossless-last-frame] }
+            reason: { type: string }
+        exposure:
+          type: ["object", "null"]
+          required: [drifted]
+          properties:
+            drifted: { type: boolean }
+            reason: { type: string }
+            anchorLuma: { type: number }
+            firstLuma: { type: number }
+            lastLuma: { type: number }
+            anchorSharpness: { type: number }
+            firstSharpness: { type: number }
+            lastSharpness: { type: number }
         outputUrl: { type: ["string", "null"] }
         errorMessage: { type: ["string", "null"] }
+    RenderBackend:
+      type: ["object", "null"]
+      description: Which backend actually rendered the job, and whether it fell back to local.
+      required: [actual, requested, fellBackToLocal, label]
+      properties:
+        actual: { type: string, enum: [CLOUD, LOCAL] }
+        requested: { type: ["string", "null"] }
+        fellBackToLocal: { type: boolean }
+        label: { type: string }
     LongFormShotUpdate:
       type: object
       properties:
@@ -3597,6 +3628,7 @@ components:
         motionInstructions: { type: string, maxLength: 5000 }
         continuityNote: { type: string, maxLength: 5000 }
         transition: { type: string, enum: [CUT, DISSOLVE, FADE] }
+        continuityMode: { type: string, enum: [cut, continuous] }
         sceneNumber: { type: number, minimum: 1, maximum: 999 }
         durationSeconds: { type: number, minimum: 2, maximum: 30 }
         continuity: { $ref: "#/components/schemas/LongFormShotContinuity" }
