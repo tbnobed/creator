@@ -61,6 +61,10 @@ const activeGenerationStatuses = ["UPLOADING", "QUEUED", "RUNNING", "DOWNLOADING
 const generationTimeoutMessage = "Timed out while waiting for ComfyUI";
 const generationTimeoutMs = 6 * 60 * 60 * 1000;
 const maxConsecutiveMonitorErrors = 3;
+// A worker keeps rendering while the API briefly loses its network path
+// (proxy/NAT/LAN blips, ComfyUI busy writing output). Only give up after the
+// worker has been unreachable for a sustained period, not three quick polls.
+const maxMonitorUnreachableMs = 10 * 60_000;
 const FAL_SPEND_LIFECYCLE_VERSION = 1;
 const MINIMAX_H3_FPS = 24;
 const MINIMAX_H3_DIMENSION_MULTIPLE = 32;
@@ -235,7 +239,7 @@ function cloudProviderErrorDetail(value: unknown): string {
 
 function repeatedComfyRequestFailureMessage(error: unknown): string {
   const detail = error instanceof Error ? error.message : "Unknown ComfyUI request error";
-  return `ComfyUI request failed ${maxConsecutiveMonitorErrors} consecutive times. Last error: ${detail}`;
+  return `The GPU worker could not be reached for ${Math.round(maxMonitorUnreachableMs / 60_000)} minutes, so this render was stopped. Last error: ${detail}`;
 }
 
 async function withServerSlotLock<T>(serverId: string, work: () => Promise<T>): Promise<T> {
@@ -2728,6 +2732,7 @@ async function monitorGeneration(jobId: string, client: ComfyUIClient, promptId:
   let lastProgressWriteAt = 0;
   let lastProgress = -1;
   let consecutiveMonitorErrors = 0;
+  let unreachableSince: number | null = null;
   let missingPromptChecks = 0;
   const persistProgress = (progress: number, currentNode: string | null) => {
     const normalized = Math.min(0.99, Math.max(0, progress));
@@ -2816,6 +2821,7 @@ async function monitorGeneration(jobId: string, client: ComfyUIClient, promptId:
       try {
         if (await downloadCompletedOutput(jobId, client, promptId)) return;
         consecutiveMonitorErrors = 0;
+        unreachableSince = null;
         const history = await client.getHistory(promptId);
         const listedInHistory = Object.prototype.hasOwnProperty.call(history, promptId);
         const failure = comfyPromptTerminalFailure(history, listedInHistory ? null : await client.getQueue(), promptId);
@@ -2847,11 +2853,12 @@ async function monitorGeneration(jobId: string, client: ComfyUIClient, promptId:
           return;
         }
         consecutiveMonitorErrors += 1;
+        unreachableSince ??= Date.now();
         logger.warn(
-          { err: error, jobId, consecutiveMonitorErrors, maxConsecutiveMonitorErrors },
+          { err: error, jobId, consecutiveMonitorErrors, unreachableMs: Date.now() - unreachableSince },
           "Generation monitor could not reach ComfyUI",
         );
-        if (consecutiveMonitorErrors >= maxConsecutiveMonitorErrors) {
+        if (consecutiveMonitorErrors >= maxConsecutiveMonitorErrors && Date.now() - unreachableSince >= maxMonitorUnreachableMs) {
           const failureMessage = repeatedComfyRequestFailureMessage(error);
           await db
             .update(generationJobsTable)
@@ -2866,7 +2873,7 @@ async function monitorGeneration(jobId: string, client: ComfyUIClient, promptId:
           logger.error({ err: error, jobId }, failureMessage);
           return;
         }
-        await new Promise((resolve) => setTimeout(resolve, 5_000));
+        await new Promise((resolve) => setTimeout(resolve, Math.min(30_000, 5_000 * consecutiveMonitorErrors)));
         continue;
       }
 
