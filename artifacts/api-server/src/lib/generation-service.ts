@@ -294,6 +294,8 @@ export type GenerationRequest = {
   mandatoryReferenceImageCount?: number;
   /** Production owns complete appearance snapshots; never append older library looks. */
   explicitReferenceImagesOnly?: boolean;
+  /** Production-owned display names by character ID; screenplay labels use these, not library names. */
+  characterNames?: Record<string, string>;
   continuityContext?: string;
   settingId?: string | null;
   prompt: string;
@@ -1327,7 +1329,10 @@ export async function createAndSubmitGeneration(input: GenerationRequest): Promi
   const charactersById = new Map(foundCharacters.map((character) => [character.id, character]));
   const characters = (input.characterIds ?? [])
     .map((id) => charactersById.get(id))
-    .filter((character): character is typeof foundCharacters[number] => Boolean(character));
+    .filter((character): character is typeof foundCharacters[number] => Boolean(character))
+    .map((character) => input.characterNames?.[character.id]?.trim()
+      ? { ...character, name: input.characterNames[character.id].trim() }
+      : character);
   const wantsReferenceVideo = Boolean(input.referenceVideoKey);
   assertOwnedAssetSelections({
     characterIds: input.characterIds ?? [],

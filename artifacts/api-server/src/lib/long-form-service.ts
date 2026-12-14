@@ -1550,6 +1550,9 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
               ...productionState(production).characters.flatMap(c => c.characterId ? [c.characterId] : []),
             ])]
             : characterIdsForLongFormShot(project.characterIds, claimed),
+          characterNames: production
+            ? Object.fromEntries(productionState(production).characters.flatMap(c => c.characterId ? [[c.characterId, c.name]] : []))
+            : undefined,
           settingId: project.settingId ?? undefined,
           prompt: (() => {
             const prompt = production
