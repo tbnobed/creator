@@ -1498,12 +1498,9 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
   let nextWardrobeReferences = nextShot ? await wardrobeReferenceKeys(project, nextShot) : [];
   const requiredSlots = () => {
     if (!production) return project.continuity?.enabled ? 1 + nextWardrobeReferences.length : 0;
-    const state = productionState(production);
-    const scene = state.story.scenes.find(scene => scene.sceneNumber === nextShot.sceneNumber);
-    const cast = state.characters.filter(c => scene?.characters.some(name => name.toLowerCase() === c.name.toLowerCase()));
-    return 1 + cast.length + cast.filter(c => state.wardrobes.some(w =>
-      w.characterId === c.id && w.fromScene <= nextShot.sceneNumber && w.toScene >= nextShot.sceneNumber,
-    )).length;
+    // Must match productionShotReferences: the approved scene image carries the
+    // cast and outfits, so only scene image + location + optional prop use slots.
+    return 2 + (productionState(production).propReference ? 1 : 0);
   };
   async function nextAvailable(): Promise<DispatchAvailability> {
     let result: DispatchAvailability = { server: null, reason: null };
