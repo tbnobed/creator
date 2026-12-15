@@ -3102,6 +3102,47 @@ export const CreateLongFormProjectResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -3266,6 +3307,47 @@ export const GetLongFormProjectResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -3440,6 +3522,47 @@ export const StartLongFormProjectResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -3661,6 +3784,47 @@ export const UpdateLongFormContinuityResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -3825,6 +3989,47 @@ export const ReassembleLongFormProjectResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -3989,6 +4194,47 @@ export const PauseLongFormProjectResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -4153,6 +4399,47 @@ export const CancelLongFormProjectResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -4276,6 +4563,47 @@ export const UpdateLongFormShotResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -4352,6 +4680,47 @@ export const RetryLongFormShotResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -4432,6 +4801,47 @@ export const AttachLongFormShotStillResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -4508,6 +4918,47 @@ export const ClearLongFormShotStillResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -4596,6 +5047,47 @@ export const ReviewLongFormShotStillResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),
@@ -4775,6 +5267,47 @@ export const UpdateLongFormTimelineResponse = zod.object({
   "source": zod.enum(['opening', 'keyframe', 'lossless-last-frame']),
   "reason": zod.string().optional()
 }).nullish(),
+  "quality": zod.object({
+  "config": zod.record(zod.string(), zod.string()),
+  "notes": zod.array(zod.string()),
+  "warnings": zod.array(zod.string()),
+  "scene": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "keyframe": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "first": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "middle": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "last": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional(),
+  "encoded": zod.object({
+  "mean": zod.number(),
+  "p5": zod.number(),
+  "p95": zod.number(),
+  "sharpness": zod.number()
+}).optional()
+}).optional(),
   "exposure": zod.object({
   "drifted": zod.boolean(),
   "reason": zod.string().optional(),

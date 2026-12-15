@@ -3595,6 +3595,7 @@ components:
             mode: { type: string, enum: [cut, continuous] }
             source: { type: string, enum: [opening, keyframe, lossless-last-frame] }
             reason: { type: string }
+        quality: { $ref: "#/components/schemas/ShotQuality" }
         exposure:
           type: ["object", "null"]
           required: [drifted]
@@ -3609,6 +3610,29 @@ components:
             lastSharpness: { type: number }
         outputUrl: { type: ["string", "null"] }
         errorMessage: { type: ["string", "null"] }
+    ShotFrameMetrics:
+      type: object
+      required: [mean, p5, p95, sharpness]
+      properties:
+        mean: { type: number }
+        p5: { type: number }
+        p95: { type: number }
+        sharpness: { type: number }
+    ShotQuality:
+      type: object
+      required: [config, warnings, notes]
+      properties:
+        config:
+          type: object
+          additionalProperties: { type: string }
+        notes: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+        scene: { $ref: "#/components/schemas/ShotFrameMetrics" }
+        keyframe: { $ref: "#/components/schemas/ShotFrameMetrics" }
+        first: { $ref: "#/components/schemas/ShotFrameMetrics" }
+        middle: { $ref: "#/components/schemas/ShotFrameMetrics" }
+        last: { $ref: "#/components/schemas/ShotFrameMetrics" }
+        encoded: { $ref: "#/components/schemas/ShotFrameMetrics" }
     RenderBackend:
       type: ["object", "null"]
       description: Which backend actually rendered the job, and whether it fell back to local.

@@ -10,8 +10,8 @@ import { stateOf } from "./production-store";
 import { productionAppearance, approvedProductionProp } from "./production-appearance";
 import { requireOpening } from "./production-openings";
 import { requireProductionScenery } from "./production-scenery";
-import { productionExposureForShot, requestsExposureChange } from "./production-exposure";
-import { colourMatchFrame, cumulativeDrift, imageFrameStats, videoFirstFrameStats, videoLastFrameStats, type DriftVerdict } from "./production-frames";
+import { productionExposureForShot } from "./production-exposure";
+import { colourMatchFrame } from "./production-frames";
 import { effectiveContinuityModes, inferContinuityMode, normalizeContinuityMode, type ShotContinuityMode } from "./production-continuity-mode";
 import { cutKeyframeStorageKey } from "./production-keyframe";
 import { generationJobsTable } from "@workspace/db";
@@ -231,17 +231,10 @@ export async function productionShotReferences(row: ProductionProjectRow, shot: 
     startFrameKey = await registerProductionFrame(opening.storageKey, opening.mimeType, row.tenantId);
   } else {
     if (previous.status !== "COMPLETED" || !previous.outputStorageKey) throw new Error("Waiting for the previous shot to finish before continuing its last frame.");
-    const lossless = await losslessLastFrameKey(previous);
-    const exposure = await measureShotAgainstScene(previous, openingPath, lossless);
-    if (mode === "continuous") {
-      const intentional = requestsExposureChange(previous.prompt) || requestsExposureChange(shot.prompt);
-      if (!lossless) {
-        mode = "cut";
-        reason = "The previous shot has no lossless last frame (rendered before this change or on Cloud), so this shot starts from a fresh keyframe.";
-      } else if (exposure.drifted && !intentional) {
-        mode = "cut";
-        reason = `Cumulative drift after shot ${previous.shotNumber} (${exposure.reason}), so this shot starts from a fresh keyframe.`;
-      }
+    const lossless = mode === "continuous" ? await losslessLastFrameKey(previous) : null;
+    if (mode === "continuous" && !lossless) {
+      mode = "cut";
+      reason = "The previous shot has no lossless last frame, so this shot starts from a fresh keyframe.";
     }
     if (mode === "continuous" && lossless) {
       const directory = await mkdtemp(path.join(tmpdir(), "production-continuation-"));
@@ -277,29 +270,4 @@ async function losslessLastFrameKey(previous: LongFormShot): Promise<string | nu
     .from(generationJobsTable).where(eq(generationJobsTable.id, previous.generationJobId));
   const key = job?.metadata?.lastFrameStorageKey;
   return typeof key === "string" && key ? key : null;
-}
-
-/**
- * Compare a completed shot's first and last frames with the scene's approved
- * image (mean luminance and sharpness). Thresholds are cumulative against the
- * approved image, not per-step drops. The result is stored on the shot.
- */
-async function measureShotAgainstScene(shot: LongFormShot, sceneImagePath: string, losslessKey: string | null): Promise<DriftVerdict> {
-  const output = mediaStorage.resolvePath(shot.outputStorageKey!);
-  const [anchor, first, last] = await Promise.all([
-    imageFrameStats(sceneImagePath),
-    videoFirstFrameStats(output),
-    losslessKey ? imageFrameStats(mediaStorage.resolvePath(losslessKey)) : videoLastFrameStats(output),
-  ]);
-  const verdict = cumulativeDrift(anchor, first, last);
-  const exposure = {
-    anchorLuma: anchor.luma, anchorSharpness: anchor.sharpness,
-    firstLuma: first.luma, firstSharpness: first.sharpness,
-    lastLuma: last.luma, lastSharpness: last.sharpness,
-    drifted: verdict.drifted, ...(verdict.reason ? { reason: verdict.reason } : {}),
-  };
-  await db.update(longFormShotsTable).set({
-    continuity: sql`${longFormShotsTable.continuity} || ${JSON.stringify({ exposure })}::jsonb`,
-  }).where(eq(longFormShotsTable.id, shot.id));
-  return verdict;
 }

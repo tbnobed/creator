@@ -1,3 +1,4 @@
+import { ShotQualityTable } from "./shot-quality";
 import { ContentActions } from "./content-manager";
 import { SceneOpenings } from "./scene-openings";
 import { ModelOptionLabel } from "@/components/shared/model-option";
@@ -339,7 +340,6 @@ function ShotRenderFacts({ shot }: { shot: LongFormShot }) {
         </span>
       )}
       {shot.startFrame?.reason && <span className="w-full text-amber-600 dark:text-amber-300">Forced cut: {shot.startFrame.reason}</span>}
-      {shot.exposure?.drifted && !shot.startFrame?.reason && <span className="w-full text-amber-600 dark:text-amber-300">Drift vs. scene image: {shot.exposure.reason}</span>}
     </div>
   );
 }
@@ -372,6 +372,7 @@ export function ShotFix({ shot, run, busy, initial = "" }: { shot: LongFormShot;
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setOpen((o) => !o); if (shot.outputUrl) setPreview(true); }} disabled={busy || shotIsRendering(shot.status)} data-testid={`button-correct-shot-${shot.id}`}>Correct</Button>
       </div>
       <ShotRenderFacts shot={shot} />
+      {shot.quality && <ShotQualityTable report={shot.quality} />}
       {preview && shot.outputUrl && <div id={`preview-${shot.id}`} className="mt-3">
         <video key={shot.outputUrl} src={shot.outputUrl} controls playsInline preload="metadata"
           aria-label={`Preview scene ${shot.sceneNumber}, shot ${shot.shotNumber}`}

@@ -2421,6 +2421,27 @@ export interface LongFormShotStill {
   reviewNote: string | null;
 }
 
+export interface ShotFrameMetrics {
+  mean: number;
+  p5: number;
+  p95: number;
+  sharpness: number;
+}
+
+export type ShotQualityConfig = {[key: string]: string};
+
+export interface ShotQuality {
+  config: ShotQualityConfig;
+  notes: string[];
+  warnings: string[];
+  scene?: ShotFrameMetrics;
+  keyframe?: ShotFrameMetrics;
+  first?: ShotFrameMetrics;
+  middle?: ShotFrameMetrics;
+  last?: ShotFrameMetrics;
+  encoded?: ShotFrameMetrics;
+}
+
 export interface LongFormShot {
   id: string;
   sceneNumber: number;
@@ -2449,6 +2470,7 @@ export interface LongFormShot {
   renderBackend: RenderBackend | null;
   /** @nullable */
   startFrame?: LongFormShotStartFrame;
+  quality?: ShotQuality;
   /** @nullable */
   exposure?: LongFormShotExposure;
   /** @nullable */

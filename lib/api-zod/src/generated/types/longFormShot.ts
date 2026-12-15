@@ -13,6 +13,7 @@ import type { LongFormShotStatus } from './longFormShotStatus';
 import type { LongFormShotStill } from './longFormShotStill';
 import type { LongFormShotTransition } from './longFormShotTransition';
 import type { RenderBackend } from './renderBackend';
+import type { ShotQuality } from './shotQuality';
 
 export interface LongFormShot {
   id: string;
@@ -42,6 +43,7 @@ export interface LongFormShot {
   renderBackend: RenderBackend | null;
   /** @nullable */
   startFrame?: LongFormShotStartFrame;
+  quality?: ShotQuality;
   /** @nullable */
   exposure?: LongFormShotExposure;
   /** @nullable */

@@ -86,34 +86,30 @@ export function buildWorkflow(
 }
 export const LAST_FRAME_SELECT_NODE_ID = "obtv_last_frame_select";
 export const LAST_FRAME_SAVE_NODE_ID = "obtv_last_frame_save";
-const videoEncoderInputs: Record<string, string> = {
-  CreateVideo: "images",
-  VHS_VideoCombine: "images",
-  SaveAnimatedWEBP: "images",
-  SaveAnimatedPNG: "images",
+export const qualityNodes = {
+  first: "obtv_first_frame_save", middle: "obtv_middle_frame_save", last: LAST_FRAME_SAVE_NODE_ID,
 };
 
-/**
- * Add a lossless PNG of the final decoded frame, taken from the same IMAGE
- * batch the video encoder receives, so continuation never re-decodes H.264.
- * ComfyUI's ImageFromBatch clamps batch_index to the last frame.
- */
-export function addLosslessLastFrameOutput(workflow: Record<string, unknown>): boolean {
+/** Branch directly from the IMAGE tensor feeding the selected video output.
+ * SaveImage gives the API lossless PNG transport at the encoder's 8-bit input
+ * depth. Never reconstruct a missing tensor sample from compressed video. */
+export function addQualityOutputs(workflow: Record<string, unknown>, frameCount: number) {
   const nodes = workflow as Record<string, WorkflowNode>;
-  let frames: unknown;
-  for (const node of Object.values(nodes)) {
-    const input = typeof node.class_type === "string" ? videoEncoderInputs[node.class_type] : undefined;
-    const link = input ? node.inputs?.[input] : undefined;
-    if (Array.isArray(link) && link.length >= 2) { frames = link; break; }
+  const output = Object.values(nodes).find(n => n.class_type === "SaveVideo");
+  const video = output?.inputs?.video;
+  const encoder = Array.isArray(video) ? nodes[String(video[0])] :
+    Object.values(nodes).find(n => n.class_type === "VHS_VideoCombine" || n.class_type === "CreateVideo");
+  const frames = encoder?.inputs?.images;
+  if (!Array.isArray(frames)) return false;
+  // H3's normalized count mirrors the workflow's 5 + 17n length expression.
+  // ImageFromBatch clamps the sentinel to the actual final batch element.
+  for (const [name, index] of [["first", 0], ["middle", Math.floor(frameCount / 2)], ["last", 4095]] as const) {
+    const select = name === "last" ? LAST_FRAME_SELECT_NODE_ID : `obtv_${name}_frame_select`;
+    nodes[select] = { class_type: "ImageFromBatch", inputs: { image: frames, batch_index: index, length: 1 } };
+    nodes[qualityNodes[name]] = {
+      class_type: "SaveImage",
+      inputs: { images: [select, 0], filename_prefix: `obtv/${name}-frame` },
+    };
   }
-  if (!frames) return false;
-  nodes[LAST_FRAME_SELECT_NODE_ID] = {
-    class_type: "ImageFromBatch",
-    inputs: { image: frames, batch_index: 4095, length: 1 },
-  };
-  nodes[LAST_FRAME_SAVE_NODE_ID] = {
-    class_type: "SaveImage",
-    inputs: { images: [LAST_FRAME_SELECT_NODE_ID, 0], filename_prefix: "obtv/last-frame" },
-  };
   return true;
 }

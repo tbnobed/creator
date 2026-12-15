@@ -1,7 +1,8 @@
 import { workerBlock, workerBlocks } from "./comfy/worker-capacity";
 import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { spawn } from "node:child_process";
-import { localVideoDurationLimit } from "@workspace/api-zod";
+import { shotConfig, startQuality, finishQuality } from "./shot-quality";
+import { localVideoDurationLimit, type ShotQuality } from "@workspace/api-zod";
 import {
   characterAssetsTable,
   charactersTable,
@@ -23,7 +24,7 @@ import { attachFalVideoReferences } from "./fal/client";
 import { comfyServerLockKey, getAssignableWorker, liveWorker, liveWorkerById } from "./worker-lifecycle";
 import { ComfyUIClient, isTransientComfyUIRequestError } from "./comfy/client";
 import { hasRequiredTags } from "./comfy/scheduler";
-import { addLosslessLastFrameOutput, LAST_FRAME_SAVE_NODE_ID, buildWorkflow, type ParameterMappings } from "./comfy/workflow-builder";
+import { addQualityOutputs, qualityNodes, buildWorkflow, type ParameterMappings } from "./comfy/workflow-builder";
 import { getWorkflowReferenceRequirements } from "./comfy/workflow-references";
 import { isTenantGenerationReferenceKey, mediaStorage } from "./storage-service";
 import { normalizeLtx25OutputDimension } from "./seed-data/ltx-25";
@@ -1127,14 +1128,15 @@ function chooseOutput(
   return null;
 }
 
-function chooseLastFrameOutput(
+function chooseQualityOutput(
+  nodeId: string,
   history: Record<string, unknown>,
   promptId: string,
 ): { filename: string; subfolder: string; type: string } | null {
   const records = Object.values(history);
   const requested = history[promptId] ?? (records.length === 1 ? records[0] : null);
   const outputs = requested && typeof requested === "object" ? (requested as { outputs?: Record<string, unknown> }).outputs : undefined;
-  const node = outputs?.[LAST_FRAME_SAVE_NODE_ID] as { images?: ComfyOutputFile[] } | undefined;
+  const node = outputs?.[nodeId] as { images?: ComfyOutputFile[] } | undefined;
   const file = node?.images?.find(image => typeof image?.filename === "string" && /\.png$/i.test(image.filename));
   return file ? {
     filename: file.filename as string,
@@ -1611,14 +1613,22 @@ export async function createAndSubmitGeneration(input: GenerationRequest): Promi
       ...assetParameters,
       ...referenceVideoParameters,
     });
-    if (input.captureLastFrame && !addLosslessLastFrameOutput(submittedWorkflow)) {
-      logger.warn({ jobId: job.id }, "Workflow has no recognizable video encoder; lossless last frame will be unavailable");
-    }
     if (referenceVideo && workflow.modelFamily.trim().toLowerCase() === "minimax h3") {
       routeMiniMaxReferenceVideoAudio(
         submittedWorkflow,
         Boolean(input.voiceCloningEnabled && input.dialogue?.trim()),
       );
+    }
+    if (input.longFormShotId) {
+      const config = shotConfig(workflow.modelFamily, outputWidth, outputHeight, submittedWorkflow);
+      const quality = await startQuality(input.longFormShotId, config, outputWidth, outputHeight,
+        input.startFrameKey, input.startFrameSource ? input.referenceImageKeys?.[0] : undefined);
+      if (!addQualityOutputs(submittedWorkflow, frameCount)) {
+        quality.notes.push("No accessible decoded image batch in this workflow.");
+      }
+      await db.update(generationJobsTable).set({
+        providerTaskMetadata: sql`${generationJobsTable.providerTaskMetadata} || ${JSON.stringify({ quality })}::jsonb`,
+      }).where(eq(generationJobsTable.id, job.id));
     }
     const submitted = await client.submitWorkflow(submittedWorkflow, job.id);
     const [queuedJob] = await db
@@ -1868,7 +1878,10 @@ async function createAndSubmitFalGeneration(
     throw new FalHttpError("Kling 3 image elements require a start frame", null, false);
   }
   applyFalSeedanceTask(normalized.input, model, modelId, input.seedanceTask);
-  const audioMetadata = { nativeAudioEnabled: normalized.input.generate_audio };
+  const quality = input.longFormShotId ? await startQuality(input.longFormShotId,
+    { ...shotConfig(modelId, normalized.width, normalized.height), CFG: String(normalized.input.cfg_scale ?? "Unknown") },
+    normalized.width, normalized.height, input.startFrameKey, input.startFrameSource ? input.referenceImageKeys?.[0] : undefined) : undefined;
+  const audioMetadata = { nativeAudioEnabled: normalized.input.generate_audio, ...(quality ? { quality } : {}) };
   const [job] = await db.insert(generationJobsTable).values({
     ...(input.jobId ? { id: input.jobId } : {}),
     tenantId: input.tenantId,
@@ -2096,6 +2109,9 @@ async function completeFalOutput(
 
   const [job] = await db.select({
     tenantId: generationJobsTable.tenantId,
+    shotId: generationJobsTable.longFormShotId,
+    width: generationJobsTable.width,
+    height: generationJobsTable.height,
     dialogue: generationJobsTable.dialogue,
     voiceCloningEnabled: generationJobsTable.voiceCloningEnabled,
     voiceCharacterId: generationJobsTable.voiceCharacterId,
@@ -2216,6 +2232,9 @@ async function completeFalOutput(
     }
     : {};
   const storageKey = await mediaStorage.storeOutput(outputName, mimeType, bytes, job.tenantId);
+  if (job.shotId && metadata.quality) {
+    await finishQuality(job.shotId, metadata.quality as ShotQuality, storageKey, job.width, job.height);
+  }
   await db.update(generationJobsTable).set({
     status: "COMPLETED",
     outputStorageKey: storageKey,
@@ -2494,6 +2513,10 @@ async function downloadCompletedOutput(
     .where(and(eq(generationJobsTable.id, jobId), eligibleStatus))
     .returning({
       id: generationJobsTable.id,
+      shotId: generationJobsTable.longFormShotId,
+      metadata: generationJobsTable.providerTaskMetadata,
+      width: generationJobsTable.width,
+      height: generationJobsTable.height,
       tenantId: generationJobsTable.tenantId,
       dialogue: generationJobsTable.dialogue,
       durationSeconds: generationJobsTable.durationSeconds,
@@ -2541,22 +2564,32 @@ async function downloadCompletedOutput(
     }
 
     const storageKey = await mediaStorage.storeOutput(outputName, mimeType, bytes, downloading.tenantId);
-    // Lossless continuation frame (PNG from decoded frames, before encoding).
-    const lastFrameFile = chooseLastFrameOutput(history, promptId);
-    let lastFrameStorageKey: string | null = null;
-    if (lastFrameFile) {
-      try {
-        const png = await client.getOutputFile(lastFrameFile.filename, lastFrameFile.subfolder, lastFrameFile.type);
-        lastFrameStorageKey = await mediaStorage.storeGenerationReferenceMedia("image/png", png, downloading.tenantId);
-      } catch (error) {
-        logger.warn({ err: error, jobId }, "Could not retrieve the lossless last frame");
+    const extra: Record<string, unknown> = {};
+    if (downloading.shotId) {
+      const frames: Partial<Record<keyof typeof qualityNodes, Buffer>> = {};
+      for (const stage of ["last", "first", "middle"] as const) {
+        const file = chooseQualityOutput(qualityNodes[stage], history, promptId);
+        if (!file) continue;
+        try {
+          const png = await client.getOutputFile(file.filename, file.subfolder, file.type);
+          frames[stage] = png;
+          if (stage === "last" && downloading.metadata.captureLastFrame) {
+            extra.lastFrameStorageKey = await mediaStorage.storeGenerationReferenceMedia("image/png", png, downloading.tenantId);
+          }
+        } catch (err) {
+          logger.warn({ err, jobId, stage }, "Could not retrieve or store decoded sample");
+        }
+      }
+      if (downloading.metadata.quality) {
+        extra.quality = await finishQuality(downloading.shotId, downloading.metadata.quality as ShotQuality,
+          storageKey, downloading.width, downloading.height, frames);
       }
     }
     await db
       .update(generationJobsTable)
       .set({
-        ...(lastFrameStorageKey ? {
-          providerTaskMetadata: sql`${generationJobsTable.providerTaskMetadata} || ${JSON.stringify({ lastFrameStorageKey })}::jsonb`,
+        ...(Object.keys(extra).length ? {
+          providerTaskMetadata: sql`${generationJobsTable.providerTaskMetadata} || ${JSON.stringify(extra)}::jsonb`,
         } : {}),
         status: "COMPLETED",
         outputStorageKey: storageKey,
