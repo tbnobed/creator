@@ -1,3 +1,4 @@
+import { workerBlock, workerBlocks } from "./comfy/worker-capacity";
 import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { spawn } from "node:child_process";
 import { localVideoDurationLimit } from "@workspace/api-zod";
@@ -9,7 +10,6 @@ import {
   generationCharactersTable,
   generationJobsTable,
   generationSettingsTable,
-  imageStudioJobsTable,
   settingAssetsTable,
   settingsTable,
   tenantsTable,
@@ -1434,29 +1434,6 @@ export async function createAndSubmitGeneration(input: GenerationRequest): Promi
   const requestedServer = input.preferredServerId
     ? servers.find((server) => server.id === input.preferredServerId)
     : undefined;
-  const [activeJobs, activeImageJobs] = await Promise.all([
-    db
-      .select({ comfyServerId: generationJobsTable.comfyServerId })
-      .from(generationJobsTable)
-      .where(inArray(generationJobsTable.status, activeGenerationStatuses)),
-    db
-      .select({ comfyServerId: imageStudioJobsTable.comfyServerId })
-      .from(imageStudioJobsTable)
-      .where(inArray(imageStudioJobsTable.status, ["QUEUED", "RUNNING"])),
-  ]);
-  const activeByServer = new Map<string, number>();
-  for (const job of activeJobs) {
-    if (job.comfyServerId) {
-      activeByServer.set(job.comfyServerId, (activeByServer.get(job.comfyServerId) ?? 0) + 1);
-    }
-  }
-  for (const job of activeImageJobs) {
-    if (job.comfyServerId) {
-      activeByServer.set(job.comfyServerId, (activeByServer.get(job.comfyServerId) ?? 0) + 1);
-    }
-  }
-  const effectiveActiveCount = (server: typeof servers[number]) =>
-    Math.max(activeByServer.get(server.id) ?? 0, server.activeJobCount);
   const candidates = compatibleWorkflows.flatMap((candidate, workflowIndex) =>
     servers
       .filter((server) => (
@@ -1466,12 +1443,15 @@ export async function createAndSubmitGeneration(input: GenerationRequest): Promi
       ))
       .map((server) => ({ workflow: candidate, server, workflowIndex })),
   );
-  const selected = candidates
-    .filter(({ server }) => effectiveActiveCount(server) < (server.maxConcurrentJobs ?? 1))
+  const eligible = candidates.filter(({ server }) => !input.longFormShotId || !input.preferredServerId || server.id === input.preferredServerId);
+  // The long-form scheduler has already probed its preferred worker. Recheck
+  // that single worker under lock rather than silently switching assignments.
+  const blocks = input.longFormShotId && input.preferredServerId
+    ? null : await workerBlocks(eligible.map(({ server }) => server));
+  const selected = eligible
+    .filter(({ server }) => !blocks || blocks.get(server.id) === null)
     .sort((a, b) => (
       Number(a.server.id !== requestedServer?.id) - Number(b.server.id !== requestedServer?.id) ||
-      effectiveActiveCount(a.server) - effectiveActiveCount(b.server) ||
-      a.server.queueSize - b.server.queueSize ||
       a.server.priority - b.server.priority ||
       a.workflowIndex - b.workflowIndex
     ))[0];
@@ -1526,19 +1506,8 @@ export async function createAndSubmitGeneration(input: GenerationRequest): Promi
     }
     // Refresh capacity and connection configuration under the reservation lock.
     Object.assign(server, currentServer);
-    const [activeJobs, activeImageJobs] = await Promise.all([
-      db
-        .select({ id: generationJobsTable.id })
-        .from(generationJobsTable)
-        .where(and(eq(generationJobsTable.comfyServerId, server.id), inArray(generationJobsTable.status, activeGenerationStatuses))),
-      db
-        .select({ id: imageStudioJobsTable.id })
-        .from(imageStudioJobsTable)
-        .where(and(eq(imageStudioJobsTable.comfyServerId, server.id), inArray(imageStudioJobsTable.status, ["QUEUED", "RUNNING"]))),
-    ]);
-    if (Math.max(activeJobs.length + activeImageJobs.length, server.activeJobCount) >= (server.maxConcurrentJobs ?? 1)) {
-      throw new Error(`${server.displayName} is at its safe render capacity.`);
-    }
+    const blocked = await workerBlock(server);
+    if (blocked) throw new Error(`${server.displayName} is at its safe render capacity: ${blocked}.`);
   const compiledPrompt = compilePrompt(workflow.modelFamily, characters, setting[0], input);
     const frameCount = h3Geometry?.frameCount ?? Math.round(input.durationSeconds * input.fps);
   const [job] = await db
@@ -1670,7 +1639,7 @@ export async function createAndSubmitGeneration(input: GenerationRequest): Promi
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (message.includes("safe render capacity") || (input.preferredServerId && message.includes("being reserved by another render"))) {
+    if (!input.longFormShotId && input.preferredServerId && (message.includes("safe render capacity") || message.includes("being reserved by another render"))) {
       logger.info(
         { preferredServerId: input.preferredServerId, rejectedServer: server.displayName },
         "GPU unavailable; retrying generation on another compatible server",

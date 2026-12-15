@@ -1,3 +1,4 @@
+import { workerBlock } from "./comfy/worker-capacity";
 import { validateNativeComposition, type NativeComposition } from "./image-native-composition";
 import { assertOpaqueTopazSource, topazImageScale, TOPAZ_IMAGE_MODEL } from "./topaz-image";
 import { publishLocationImageResults } from "./scenery-library";
@@ -16,7 +17,6 @@ import {
   comfyServersTable,
   charactersTable,
   db,
-  generationJobsTable,
   imageStudioAssetsTable,
   imageStudioJobsTable,
   settingAssetsTable,
@@ -483,24 +483,7 @@ async function compatibleLocalServers(model: ImageModel): Promise<ComfyServer[]>
 }
 
 async function serverHasCapacity(server: ComfyServer): Promise<boolean> {
-  const [videoJobs, imageJobs] = await Promise.all([
-    db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(generationJobsTable)
-      .where(and(
-        eq(generationJobsTable.comfyServerId, server.id),
-        inArray(generationJobsTable.status, ["UPLOADING", "QUEUED", "RUNNING", "DOWNLOADING"]),
-      )),
-    db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(imageStudioJobsTable)
-      .where(and(
-        eq(imageStudioJobsTable.comfyServerId, server.id),
-        inArray(imageStudioJobsTable.status, [...ACTIVE_STATUSES]),
-      )),
-  ]);
-  const reserved = (videoJobs[0]?.count ?? 0) + (imageJobs[0]?.count ?? 0);
-  return Math.max(reserved, server.activeJobCount) < (server.maxConcurrentJobs ?? 1);
+  return (await workerBlock(server)) === null;
 }
 
 export async function listImageModels(): Promise<Array<ImageModel & {

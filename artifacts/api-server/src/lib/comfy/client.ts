@@ -140,19 +140,19 @@ export class ComfyUIClient {
     return this.request<Record<string, unknown>>("/system_stats");
   }
 
-  getQueue() {
-    return this.request<{ queue_running?: unknown[]; queue_pending?: unknown[] }>("/queue");
+  getQueue(timeoutMs = 15_000) {
+    return this.request<{ queue_running?: unknown[]; queue_pending?: unknown[] }>("/queue", { timeoutMs });
   }
 
   getObjectInfo() {
     return this.request<Record<string, { input: { required: Record<string, unknown[]> } }>>("/object_info", { timeoutMs: 30_000 });
   }
 
-  async getHistory(promptId?: string): Promise<Record<string, unknown>> {
+  async getHistory(promptId?: string, timeoutMs = 15_000): Promise<Record<string, unknown>> {
     const pathname = promptId
       ? `/history/${encodeURIComponent(promptId)}`
       : "/history";
-    const history = await this.request<unknown>(pathname);
+    const history = await this.request<unknown>(pathname, { timeoutMs });
     if (!history || typeof history !== "object" || Array.isArray(history)) {
       throw new ComfyUIRequestError(`ComfyUI ${pathname} returned an invalid history object`, "invalid-response");
     }

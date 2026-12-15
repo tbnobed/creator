@@ -1,3 +1,4 @@
+import { workerBlocks } from "./comfy/worker-capacity";
 import { execFile } from "node:child_process";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -10,7 +11,6 @@ import {
   db,
   generationJobsTable,
   imageStudioAssetsTable,
-  imageStudioJobsTable,
   longFormProjectsTable,
   longFormShotsTable,
   pool,
@@ -871,26 +871,11 @@ type DispatchAvailability = {
   reason: string | null;
 };
 
-async function findDispatchAvailability(project: LongFormProject, requiredReferenceSlots = 0, production = false): Promise<DispatchAvailability> {
-  const [servers, workflows, activeJobs, activeImageJobs] = await Promise.all([
+async function findDispatchAvailability(project: LongFormProject, requiredReferenceSlots = 0, production = false, excluded = new Map<string, string>()): Promise<DispatchAvailability> {
+  const [servers, workflows] = await Promise.all([
     db.select().from(comfyServersTable).where(liveWorker()),
     db.select().from(workflowTemplatesTable).where(and(eq(workflowTemplatesTable.generationMode, project.generationMode), eq(workflowTemplatesTable.active, true))),
-    db
-      .select({ comfyServerId: generationJobsTable.comfyServerId })
-      .from(generationJobsTable)
-      .where(inArray(generationJobsTable.status, activeGenerationStatuses)),
-    db
-      .select({ comfyServerId: imageStudioJobsTable.comfyServerId })
-      .from(imageStudioJobsTable)
-      .where(inArray(imageStudioJobsTable.status, ["QUEUED", "RUNNING"])),
   ]);
-  const activeByServer = new Map<string, number>();
-  for (const job of activeJobs) {
-    if (job.comfyServerId) activeByServer.set(job.comfyServerId, (activeByServer.get(job.comfyServerId) ?? 0) + 1);
-  }
-  for (const job of activeImageJobs) {
-    if (job.comfyServerId) activeByServer.set(job.comfyServerId, (activeByServer.get(job.comfyServerId) ?? 0) + 1);
-  }
   const compatibleWorkflows = workflows.filter((workflow) => (
     isLongFormWorkflow(workflow) &&
     (!production || (() => {
@@ -921,22 +906,15 @@ async function findDispatchAvailability(project: LongFormProject, requiredRefere
       reason: `Waiting for an online GPU worker compatible with the ${project.generationMode} workflow.`,
     };
   }
-  const availableServers = onlineCompatibleServers.filter((server) => {
-    const activeCount = Math.max(activeByServer.get(server.id) ?? 0, server.activeJobCount);
-    return activeCount < (server.maxConcurrentJobs ?? 1);
-  });
-  const server = availableServers
-    .sort((a, b) => (
-      Math.max(activeByServer.get(a.id) ?? 0, a.activeJobCount) -
-        Math.max(activeByServer.get(b.id) ?? 0, b.activeJobCount) ||
-      a.queueSize - b.queueSize ||
-      a.priority - b.priority
-    ))[0] ?? null;
+  const blocks = await workerBlocks(onlineCompatibleServers.filter(worker => !excluded.has(worker.id)));
+  const server = onlineCompatibleServers
+    .filter(worker => blocks.get(worker.id) === null)
+    .sort((a, b) => a.priority - b.priority)[0] ?? null;
   return {
     server,
-    reason: server
-      ? null
-      : `All compatible GPUs are currently rendering: ${onlineCompatibleServers.map((candidate) => candidate.displayName).join(", ")}. The next shot will start automatically when a slot opens.`,
+    reason: server ? null : `Waiting for a GPU. ${onlineCompatibleServers.map(worker =>
+      `${worker.displayName}: ${excluded.get(worker.id) ?? blocks.get(worker.id)}`
+    ).join("; ")}.`,
   };
 }
 
@@ -945,6 +923,7 @@ async function recordDispatchBlock(project: LongFormProject, reason: string): Pr
   await db.update(longFormProjectsTable)
     .set({ errorMessage: reason })
     .where(and(eq(longFormProjectsTable.id, project.id), eq(longFormProjectsTable.status, "RUNNING")));
+  project.errorMessage = reason;
   logger.warn({ projectId: project.id, generationMode: project.generationMode, reason }, "Long-form dispatch waiting");
 }
 
@@ -1495,23 +1474,14 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
     }
     return;
   }
-  let nextWardrobeReferences = nextShot ? await wardrobeReferenceKeys(project, nextShot) : [];
-  const requiredSlots = () => {
-    if (!production) return project.continuity?.enabled ? 1 + nextWardrobeReferences.length : 0;
-    // Must match productionShotReferences: the approved scene image carries the
-    // cast and outfits, so only scene image + location + optional prop use slots.
-    return 2 + (productionState(production).propReference ? 1 : 0);
-  };
+  // Production scenes use the same reference slot count. Probe the fleet once
+  // per selection, not once per waiting scene. Submission rechecks under lock.
+  const excluded = new Map<string, string>();
+  const deferredShots = new Set<string>();
   async function nextAvailable(): Promise<DispatchAvailability> {
-    let result: DispatchAvailability = { server: null, reason: null };
-    const candidates = production ? readyProductionShots(shots) : shots.filter(shot => shot.status === "PLANNED").slice(0, 1);
-    for (const candidate of candidates) {
-      nextShot = candidate;
-      nextWardrobeReferences = await wardrobeReferenceKeys(project, candidate);
-      result = await findDispatchAvailability(project, requiredSlots(), Boolean(production));
-      if (result.server) return result;
-    }
-    return result;
+    const slots = production ? 2 + (productionState(production).propReference ? 1 : 0)
+      : project.continuity?.enabled ? 1 + (await wardrobeReferenceKeys(project, nextShot)).length : 0;
+    return findDispatchAvailability(project, slots, Boolean(production), excluded);
   }
   let availability = await nextAvailable();
   let server = availability.server;
@@ -1523,12 +1493,6 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
     const dispatched = await (async () => {
       const [currentProject] = await db.select({ status: longFormProjectsTable.status }).from(longFormProjectsTable).where(eq(longFormProjectsTable.id, project.id));
       if (currentProject?.status !== "RUNNING") return false;
-      const confirmedAvailability = await findDispatchAvailability(
-        project,
-        requiredSlots(), Boolean(production),
-      );
-      const confirmedServer = confirmedAvailability.server;
-      if (confirmedServer?.id !== server.id) return false;
       // Hold the worker lock only for the shot claim. Generation submission
       // acquires it separately; the QUEUED shot protects the gap from deletion.
       const serverId = server.id;
@@ -1541,7 +1505,10 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
           .returning();
         return shot;
       });
-      if (!claimed) return false;
+      if (!claimed) {
+        excluded.set(serverId, "reservation in progress or worker unavailable");
+        return false;
+      }
       try {
         const productionInputs = production ? await productionShotReferences(production, claimed, shots) : undefined;
         const renderDurationSeconds = Math.max(claimed.durationSeconds, minimumShotDuration(claimed.dialogue));
@@ -1606,9 +1573,9 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
           assignedServerId: job.comfyServerId ?? server.id,
         }).where(and(eq(longFormShotsTable.id, claimed.id), eq(longFormShotsTable.generationJobId, job.id), eq(longFormShotsTable.status, "QUEUED")));
         logger.info({ projectId: project.id, shotId: claimed.id, jobId: job.id, backend: "LOCAL_COMFY", server: server.displayName }, "Long-form shot dispatched");
-        if (project.errorMessage) {
-          await db.update(longFormProjectsTable).set({ errorMessage: null }).where(eq(longFormProjectsTable.id, project.id));
-        }
+        await db.update(longFormProjectsTable).set({ errorMessage: null }).where(eq(longFormProjectsTable.id, project.id));
+        project.errorMessage = null;
+        excluded.set(serverId, "video submitted");
         return true;
       } catch (error) {
         const message = error instanceof Error ? error.message : "Could not submit shot";
@@ -1619,14 +1586,19 @@ async function orchestrateProjectUnlocked(projectId: string): Promise<void> {
             ? { status: "PLANNED", assignedServerId: null, startedAt: null, errorMessage: null }
             : { status: "FAILED", errorMessage: message },
         ).where(and(eq(longFormShotsTable.id, claimed.id), eq(longFormShotsTable.status, "QUEUED")));
-        if (error instanceof ProductionStartFramePending) await recordDispatchBlock(project, message);
+        if (error instanceof ProductionStartFramePending) {
+          deferredShots.add(claimed.id);
+          await recordDispatchBlock(project, message);
+          return false;
+        }
+        if (deferred) excluded.set(serverId, message);
         logger.warn({ err: error, projectId: project.id, shotId: claimed.id, server: server.displayName, deferred }, "Long-form shot dispatch failed");
         return false;
       }
     })();
-    if (!dispatched) break;
+    if (!dispatched && !excluded.has(server.id) && !deferredShots.has(nextShot.id)) break;
     shots = await db.select().from(longFormShotsTable).where(eq(longFormShotsTable.projectId, project.id)).orderBy(asc(longFormShotsTable.sceneNumber), asc(longFormShotsTable.shotNumber));
-    nextShot = (production ? readyProductionShots(shots) : shots.filter(shot => shot.status === "PLANNED"))[0];
+    nextShot = (production ? readyProductionShots(shots) : shots.filter(shot => shot.status === "PLANNED")).filter(shot => !deferredShots.has(shot.id))[0];
     if (!nextShot) break;
     availability = await nextAvailable();
     server = availability.server;
